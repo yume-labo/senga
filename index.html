@@ -384,7 +384,7 @@ function render(){
     if(t==='dbl'){shapePath(octx,t,ow,oh,.035);octx.stroke();}
   }
   $('zv').textContent=Math.round(view.z*100)+'%';
-  align();
+  align();prePng();
 }
 /* PC：調整パネルの下端を、形ボタンの行の下端にそろえる */
 let alignLast='';
@@ -538,28 +538,46 @@ document.querySelectorAll('.slot').forEach(b=>{
 
 /* 保存（画像） */
 const fname=()=>(($('fname').value||'').trim().replace(/[\\/:*?"<>|]/g,'').slice(0,40))||'線画';
+/* PDFの名前：トレイに入れた後でファイル名を打ち直したら、その名前を使う */
+let typed=false;$('fname').addEventListener('input',()=>typed=true);
 const touch=matchMedia('(pointer:coarse)').matches;
+const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const toBlob=(type,q)=>new Promise(r=>out.toBlob(r,type,q));
+/* スマホ：押した瞬間に共有できるよう、表示中の線画を先にPNGにしておく（共有の前に待ち時間があると「操作直後」と見なされず失敗するため） */
+let pngVer=0,pngT=0,pngReady=null;
+function prePng(){
+  if(!touch)return;const v=++pngVer;clearTimeout(pngT);
+  pngT=setTimeout(()=>toBlob('image/png').then(b=>{if(b&&v===pngVer)pngReady={v,blob:b};}),400);
+}
+const NOSAVE='この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。'+(ios?'Safari':'Chrome')+'で<ruby>開<rt>ひら</rt></ruby>いてください';
+const AGAIN='もう<ruby>一度<rt>いちど</rt></ruby><ruby>押<rt>お</rt></ruby>してください';
 function download(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(u),10000);
 }
-async function share(file){ // true=完了 false=キャンセル null=使えない
+async function share(file){ // true=完了 false=キャンセル null=使えない 'late'=操作直後と見なされなかった
   if(!(navigator.canShare&&navigator.canShare({files:[file]})))return null;
   try{await navigator.share({files:[file]});return true;}
-  catch(e){return e.name==='AbortError'?false:null;}
+  catch(e){return e.name==='AbortError'?false:e.name==='NotAllowedError'?'late':null;}
+}
+/* スマホの保存：共有シート → だめならAndroidはダウンロードに切り替え */
+async function shareSave(blob,nm,type,done){
+  const r=await share(new File([blob],nm,{type}));
+  if(r===true)toast(done);
+  else if(r==='late'&&!ios){download(blob,nm);toast(done);}
+  else if(r==='late')toast(AGAIN);
+  else if(r===null)toast(NOSAVE);
 }
 $('saveImg').onclick=async()=>{
   if(!proc)return;
-  const nm=fname()+'.png',blob=await toBlob('image/png'),f=new File([blob],nm,{type:'image/png'});
+  const nm=fname()+'.png';
   if(touch){
-    const r=await share(f);
-    if(r===true)toast('カメラロールに<ruby>保存<rt>ほぞん</rt></ruby>しました');
-    else if(r===null)toast('この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。Safariで<ruby>開<rt>ひら</rt></ruby>いてください');
+    const blob=pngReady&&pngReady.v===pngVer?pngReady.blob:await toBlob('image/png');
+    shareSave(blob,nm,'image/png',ios?'カメラロールに<ruby>保存<rt>ほぞん</rt></ruby>しました':'<ruby>画像<rt>がぞう</rt></ruby>を<ruby>保存<rt>ほぞん</rt></ruby>しました');
     return;
   }
-  download(blob,nm);toast('<ruby>画像<rt>がぞう</rt></ruby>を<ruby>保存<rt>ほぞん</rt></ruby>しました');
+  download(await toBlob('image/png'),nm);toast('<ruby>画像<rt>がぞう</rt></ruby>を<ruby>保存<rt>ほぞん</rt></ruby>しました');
 };
 
 /* PDF・印刷トレイ（10枚まで。ブラウザ内に一時保存） */
@@ -601,7 +619,7 @@ $('addTray').onclick=async()=>{
   if(tray.length>=MAX){trayMsg('いっぱいです（10<ruby>枚<rt>まい</rt></ruby>まで）');return;}
   const nm0=fname();
   const it={id:Date.now()+'-'+Math.random().toString(36).slice(2,7),blob:await toBlob('image/jpeg',.92),url:out.toDataURL('image/jpeg',.92),w:out.width,h:out.height,name:nm0};
-  tray.push(it);dbDo('readwrite',s=>s.put({id:it.id,blob:it.blob,w:it.w,h:it.h,name:it.name}));renderTray();
+  tray.push(it);dbDo('readwrite',s=>s.put({id:it.id,blob:it.blob,w:it.w,h:it.h,name:it.name}));renderTray();typed=false;
   trayMsg('<ruby>追加<rt>ついか</rt></ruby>しました');
 };
 (async()=>{const all=await dbDo('readonly',s=>s.getAll());if(Array.isArray(all)){tray=all.sort((a,b)=>a.id<b.id?-1:1).slice(0,MAX);
@@ -623,12 +641,13 @@ function prep(it){
   };im.src=it.url;});
   prepCache.set(key,pr);return pr;
 }
-let printVer=0;
+let printVer=0,pdfReady=null;
 async function buildPrint(){
   const v=++printVer,items=await Promise.all(tray.map(prep));if(v!==printVer)return;
   const area=$('printArea');area.replaceChildren();
   items.forEach(it=>{const pg=document.createElement('div');pg.className='pg'+(it.w>it.h?' land':'');
     const im=document.createElement('img');im.src=it.url;im.alt='';pg.append(im);area.append(pg);});
+  if(touch&&items.length)buildPdf(items).then(b=>{if(v===printVer)pdfReady={v,blob:b};});
 }
 [['optLight','light'],['optGrid','grid']].forEach(([id,k])=>$(id).onclick=()=>{opt[k]=!opt[k];$(id).setAttribute('aria-pressed',opt[k]);buildPrint();});
 
@@ -659,14 +678,9 @@ async function buildPdf(items){
 $('savePdf').onclick=async()=>{
   if(!tray.length)return;
   const first=tray[0].name||'線画',others=tray.filter(t=>(t.name||'線画')!==first).length;
-  const pn=(others?first+' ほか'+(tray.length-1)+'枚':first)+'.pdf';
-  const pdf=await buildPdf(await Promise.all(tray.map(prep))),f=new File([pdf],pn,{type:'application/pdf'});
-  if(touch){
-    const r=await share(f);
-    if(r===true){toast('PDFを<ruby>保存<rt>ほぞん</rt></ruby>しました');return;}
-    if(r===false)return;
-    if(r===null){toast('この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。Safariで<ruby>開<rt>ひら</rt></ruby>いてください');return;}
-  }
+  const pn=(typed&&$('fname').value.trim()?fname():others?first+' ほか'+(tray.length-1)+'枚':first)+'.pdf';
+  const pdf=touch&&pdfReady&&pdfReady.v===printVer?pdfReady.blob:await buildPdf(await Promise.all(tray.map(prep)));
+  if(touch){shareSave(pdf,pn,'application/pdf','PDFを<ruby>保存<rt>ほぞん</rt></ruby>しました');return;}
   download(pdf,pn);toast('PDFを<ruby>保存<rt>ほぞん</rt></ruby>しました');
 };
 
@@ -682,7 +696,7 @@ $('furi').onclick=()=>setFuri($('furi').getAttribute('aria-pressed')!=='true');
 /* 写真の取り込み */
 const readFile=f=>{if(!f||!(f.type||'').startsWith('image/'))return;
   const base=(f.name||'').replace(/\.[^.]+$/,'');
-  $('fname').value=/^(img|dsc|pxl|image|photo|screenshot|スクリーンショット|\d)/i.test(base)||!base?'':base;const r=new FileReader();r.onload=()=>load(r.result);r.readAsDataURL(f);};
+  $('fname').value=/^(img|dsc|pxl|image|photo|screenshot|スクリーンショット|\d)/i.test(base)||!base?'':base;typed=false;const r=new FileReader();r.onload=()=>load(r.result);r.readAsDataURL(f);};
 /* 写真を選ぶ：使えるブラウザ（PCのChrome・Edge）では前回開いたフォルダから始める */
 $('pick').onclick=async()=>{
   if(window.showOpenFilePicker&&!touch){
