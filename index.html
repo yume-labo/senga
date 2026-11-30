@@ -116,6 +116,8 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
 .btn:disabled{opacity:.4;cursor:default}
 .sname{display:none;margin-top:8px;min-height:46px}
 .sname input{height:44px}
+.fname{-webkit-tap-highlight-color:transparent}
+.ver{margin:18px 0 0;text-align:center;font-size:11px;color:var(--sub);opacity:.7}
 .tmsg{margin-left:10px;font-size:14px;font-weight:500;color:var(--leaf);opacity:0;transition:opacity .2s}
 .tmsg.show{opacity:1}
 .chip{min-height:40px;padding:0 16px;border-radius:20px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
@@ -153,9 +155,12 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
   .photo img{width:72px;height:54px}
   .knob{padding:4px 0 0}
   /* 入力欄は常に描画しておく（透明）。直前まで非表示だった欄へフォーカスを移すと、iPhoneでキーボードが出ないことがあるため */
-  .sname{display:flex;position:absolute;left:max(4vw,16px);right:max(4vw,16px);bottom:10px;margin:0;opacity:0;pointer-events:none}
+  .sname{display:flex;position:absolute;z-index:4;left:max(4vw,16px);right:max(4vw,16px);bottom:10px;margin:0;opacity:0;pointer-events:none;box-shadow:0 4px 12px -6px #0008}
   body.typing .sname{opacity:1;pointer-events:auto}
   body.typing .tools{visibility:hidden}
+  /* 下の欄は「押すと上の欄で打てる」ラベルとして働く（欄そのものには触らせない） */
+  body.stagename .savebox .fname{cursor:pointer}
+  body.stagename .savebox .fname input{pointer-events:none}
 }
 
 /* PC：写真ボタンは調整パネルの真上、「調整」の文字の左端にそろえる（タイトル行の高さ） */
@@ -267,6 +272,7 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
   </div>
 </div>
 <input type="file" id="file" accept="image/*" hidden>
+<p class="ver">ver. 10</p>
 </div>
 <div id="toast" role="status"></div>
 <div id="printArea"></div>
@@ -679,23 +685,47 @@ function prePng(){
   if(!touch)return;const v=++pngVer;clearTimeout(pngT);
   pngT=setTimeout(()=>toBlob('image/png').then(b=>{if(b&&v===pngVer)pngReady={v,blob:b};}),400);
 }
-/* スマホ：ファイル名欄をタップしたら、スケッチブックのすぐ下（図形ボタンの列）に入力欄を出して打つ。
-   キーボードを出すと見える範囲はスケッチブックとほぼ同じ高さなので、絵の大きさ・位置は変えずページも動かさない */
-const f1=$('fname'),f2=$('fname2'),useStage=()=>touch&&innerWidth<=860;
-let tdown=null;
-const nameBox=f1.closest('.fname');
-nameBox.addEventListener('touchstart',e=>{const t=e.touches[0];tdown={x:t.clientX,y:t.clientY};},{passive:true});
-nameBox.addEventListener('touchend',e=>{
-  const t=e.changedTouches[0];
-  if(!useStage()||!tdown||Math.hypot(t.clientX-tdown.x,t.clientY-tdown.y)>10)return; // スクロールの指は無視
-  e.preventDefault(); // 下の欄にはフォーカスさせない（画面が飛ばないように）
-  f2.value=f1.value;document.body.classList.add('typing');
+/* スマホ：下のファイル名欄を押すと、スケッチブックのすぐ下（図形ボタンの列の位置）に重ねてある入力欄 #fname2 で打つ。
+   ・絵の大きさ・位置もページのスクロールも変えない（キーボードを出すと見える高さはスケッチブックとほぼ同じ）
+   ・フォーカスは「押した（click）」の中で移す＋下の欄を #fname2 のラベル（for）にしてブラウザ自身にも移させる
+     → iPhoneでキーボードが確実に出る。touchend で移したり、直前まで非表示の欄に移したりすると出ないことがあった */
+const f1=$('fname'),f2=$('fname2'),nameBox=f1.closest('.fname'),sname=f2.closest('.sname'),stageEl=document.querySelector('.stage');
+const useStage=()=>touch&&innerWidth<=860;
+function nameMode(){
+  const m=useStage();
+  if(m)nameBox.htmlFor='fname2';else nameBox.removeAttribute('for');
+  f1.readOnly=m;f1.tabIndex=m?-1:0;document.body.classList.toggle('stagename',m);
+}
+nameMode();addEventListener('resize',nameMode);
+/* 入力欄の高さ：ふだんは図形ボタンの位置。キーボードに隠れるときは、見えている範囲の下端のすぐ上まで上げる */
+let kbUntil=0;
+function placeName(){
+  if(!document.body.classList.contains('typing'))return;
+  const vv=window.visualViewport,full=innerHeight,real=vv?vv.offsetTop+vv.height:full,open=real<full-100;
+  let vis=real;
+  if(open){try{localStorage.setItem('senga-kb',JSON.stringify({w:innerWidth,v:Math.round(real)}));}catch(_){}}
+  else if(Date.now()<kbUntil){ // キーボードが出きる前：前回の実測（なければ画面の45%）を見込む
+    let g=full*.45;try{const k=JSON.parse(localStorage.getItem('senga-kb'));if(k&&k.w===innerWidth&&k.v>120)g=k.v;}catch(_){}
+    vis=Math.min(real,g);
+  }
+  const s=stageEl.getBoundingClientRect(),want=Math.min(s.bottom-10,vis-8);
+  sname.style.bottom=Math.max(10,Math.round(s.bottom-want))+'px';
+}
+nameBox.addEventListener('click',()=>{
+  if(!useStage())return; // PC：下の欄にそのまま入力
+  f2.value=f1.value;document.body.classList.add('typing');kbUntil=Date.now()+900;placeName();
   f2.focus({preventScroll:true});const n=f2.value.length;try{f2.setSelectionRange(n,n);}catch(_){}
   if(document.activeElement!==f2)document.body.classList.remove('typing');
 });
+f2.addEventListener('focus',()=>{
+  document.body.classList.add('typing');if(!kbUntil||Date.now()>kbUntil)kbUntil=Date.now()+900;
+  placeName();[300,600,950,1500].forEach(t=>setTimeout(placeName,t));
+});
 f2.addEventListener('input',()=>{f1.value=f2.value;typed=true;});
 f2.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();f2.blur();}});
-f2.addEventListener('blur',()=>document.body.classList.remove('typing'));
+f2.addEventListener('blur',()=>{document.body.classList.remove('typing');kbUntil=0;sname.style.bottom='';});
+if(window.visualViewport){visualViewport.addEventListener('resize',placeName);visualViewport.addEventListener('scroll',placeName);}
+addEventListener('scroll',placeName,{passive:true});
 /* 入力中に横へずれたら左端へ戻す */
 const unshift=()=>{if(document.body.classList.contains('typing')&&(scrollX||document.documentElement.scrollLeft))scrollTo(0,scrollY);};
 if(window.visualViewport)visualViewport.addEventListener('scroll',unshift);
@@ -854,7 +884,7 @@ document.addEventListener('drop',e=>{
 });
 
 KEYS.forEach(k=>setVal(k,DEF[k]));paint();load(sample());
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
 }
 </script>
 </body>
