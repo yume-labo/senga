@@ -114,6 +114,8 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
 .fin input:not(:placeholder-shown)+.ph{display:none}
 .fname input{flex:1;width:100%;min-width:0;height:48px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;outline:none}
 .btn:disabled{opacity:.4;cursor:default}
+.sname{display:none;margin-top:8px;min-height:46px}
+.sname input{height:44px}
 .tmsg{margin-left:10px;font-size:14px;font-weight:500;color:var(--leaf);opacity:0;transition:opacity .2s}
 .tmsg.show{opacity:1}
 .chip{min-height:40px;padding:0 16px;border-radius:20px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
@@ -150,9 +152,8 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
   .photo{transform:rotate(-1.5deg);grid-template-columns:auto auto;align-items:center;padding:6px 12px 6px 6px;margin:0 auto}
   .photo img{width:72px;height:54px}
   .knob{padding:4px 0 0}
-  body.typing #out{max-height:18vh}
   body.typing .tools{display:none}
-  body.typing .book{padding-top:22px}
+  body.typing .sname{display:flex}
 }
 
 /* PC：写真ボタンは調整パネルの真上、「調整」の文字の左端にそろえる（タイトル行の高さ） */
@@ -210,6 +211,7 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
         <button class="tb" id="zin" aria-label="拡大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg></button>
       </div>
     </div>
+    <label class="fname sname"><span>ファイル<ruby>名<rt>めい</rt></ruby></span><span class="fin"><input id="fname2" type="text" placeholder=" " autocomplete="off" enterkeyhint="done"><span class="ph">（<ruby>例<rt>れい</rt></ruby>）りんご</span></span></label>
   </div>
 
   <div class="side">
@@ -649,28 +651,25 @@ function prePng(){
   if(!touch)return;const v=++pngVer;clearTimeout(pngT);
   pngT=setTimeout(()=>toBlob('image/png').then(b=>{if(b&&v===pngVer)pngReady={v,blob:b};}),400);
 }
-/* スマホ：ファイル名の入力中はスケッチブックを上に小さく残し（図形ボタンは隠す）、そのすぐ下に入力欄を出す */
-let tyT=0;
-const stageEl=document.querySelector('.stage');
-const fitName=()=>{
-  const vv=window.visualViewport;if(!vv||!document.body.classList.contains('typing'))return;
-  const r=$('fname').closest('.fname').getBoundingClientRect(),want=Math.max(stageEl.getBoundingClientRect().bottom,vv.offsetTop)+10;
-  if(Math.abs(r.top-want)>6)scrollBy(0,r.top-want);
-  unshift();
-};
-const unshift=()=>{if(document.body.classList.contains('typing')&&(scrollX||document.documentElement.scrollLeft))scrollTo(0,scrollY);};
-$('fname').addEventListener('focus',()=>{
-  if(!touch||innerWidth>860)return;
-  clearTimeout(tyT);
-  if(!document.body.classList.contains('typing')){document.body.classList.add('typing');fitName();}
-  setTimeout(fitName,350);
+/* スマホ：ファイル名欄をタップしたら、スケッチブックのすぐ下（図形ボタンの列）に入力欄を出して打つ。
+   キーボードを出すと見える範囲はスケッチブックとほぼ同じ高さなので、絵の大きさ・位置は変えずページも動かさない */
+const f1=$('fname'),f2=$('fname2'),useStage=()=>touch&&innerWidth<=860;
+let tdown=null;
+const nameBox=f1.closest('.fname');
+nameBox.addEventListener('touchstart',e=>{const t=e.touches[0];tdown={x:t.clientX,y:t.clientY};},{passive:true});
+nameBox.addEventListener('touchend',e=>{
+  const t=e.changedTouches[0];
+  if(!useStage()||!tdown||Math.hypot(t.clientX-tdown.x,t.clientY-tdown.y)>10)return; // スクロールの指は無視
+  e.preventDefault(); // 下の欄にはフォーカスさせない（画面が飛ばないように）
+  f2.value=f1.value;document.body.classList.add('typing');
+  f2.focus({preventScroll:true});const n=f2.value.length;try{f2.setSelectionRange(n,n);}catch(_){}
 });
-$('fname').addEventListener('blur',()=>{tyT=setTimeout(()=>{ // すぐ戻すと、押したボタンの上にスケッチブックがかぶるため少し待つ
-  document.body.classList.remove('typing'); // 元の大きさに戻したら、保存ボタンと入力欄をスケッチブックのすぐ下に見せる
-  const t=document.querySelector('.savebox').getBoundingClientRect().top,want=stageEl.getBoundingClientRect().bottom+10;
-  if(Math.abs(t-want)>6)scrollBy(0,t-want);
-},400);});
-if(window.visualViewport){visualViewport.addEventListener('resize',fitName);visualViewport.addEventListener('scroll',unshift);}
+f2.addEventListener('input',()=>{f1.value=f2.value;typed=true;});
+f2.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();f2.blur();}});
+f2.addEventListener('blur',()=>document.body.classList.remove('typing'));
+/* 入力中に横へずれたら左端へ戻す */
+const unshift=()=>{if(document.body.classList.contains('typing')&&(scrollX||document.documentElement.scrollLeft))scrollTo(0,scrollY);};
+if(window.visualViewport)visualViewport.addEventListener('scroll',unshift);
 addEventListener('scroll',unshift,{passive:true});
 const NOSAVE='この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。'+(ios?'Safari':'Chrome')+'で<ruby>開<rt>ひら</rt></ruby>いてください';
 const AGAIN='もう<ruby>一度<rt>いちど</rt></ruby><ruby>押<rt>お</rt></ruby>してください';
