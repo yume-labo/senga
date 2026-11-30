@@ -152,8 +152,10 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
   .photo{transform:rotate(-1.5deg);grid-template-columns:auto auto;align-items:center;padding:6px 12px 6px 6px;margin:0 auto}
   .photo img{width:72px;height:54px}
   .knob{padding:4px 0 0}
-  body.typing .tools{display:none}
-  body.typing .sname{display:flex}
+  /* 入力欄は常に描画しておく（透明）。直前まで非表示だった欄へフォーカスを移すと、iPhoneでキーボードが出ないことがあるため */
+  .sname{display:flex;position:absolute;left:max(4vw,16px);right:max(4vw,16px);bottom:10px;margin:0;opacity:0;pointer-events:none}
+  body.typing .sname{opacity:1;pointer-events:auto}
+  body.typing .tools{visibility:hidden}
 }
 
 /* PC：写真ボタンは調整パネルの真上、「調整」の文字の左端にそろえる（タイトル行の高さ） */
@@ -689,6 +691,7 @@ nameBox.addEventListener('touchend',e=>{
   e.preventDefault(); // 下の欄にはフォーカスさせない（画面が飛ばないように）
   f2.value=f1.value;document.body.classList.add('typing');
   f2.focus({preventScroll:true});const n=f2.value.length;try{f2.setSelectionRange(n,n);}catch(_){}
+  if(document.activeElement!==f2)document.body.classList.remove('typing');
 });
 f2.addEventListener('input',()=>{f1.value=f2.value;typed=true;});
 f2.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();f2.blur();}});
