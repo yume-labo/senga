@@ -278,7 +278,7 @@ let W=0,H=0,gray=null,proc=null,timer=0,raf=0;
 const view={asp:'orig',z:1,cx:0,cy:0,flip:false};
 /* 消しゴム：消した跡は写真の座標で記録（ズーム・反転・調整を変えても残る） */
 const maskC=document.createElement('canvas'),mctx=maskC.getContext('2d');
-let strokes=[],curStroke=null,erasing=false,eMode=0,srcC=null,aiSel=null; // eMode 0=小 1=大 2=AI（タップした物をまとめて消す）
+let strokes=[],curStroke=null,erasing=false,eMode=0,srcC=null,aiSel=null,lasso=null; // eMode 0=小 1=大 2=AI（タップした物をまとめて消す）
 
 /* サンプル画像 */
 function sample(){
@@ -396,6 +396,10 @@ function render(){
   if(x1>x0&&y1>y0){octx.drawImage(proc,x0,y0,x1-x0,y1-y0,(x0-sx)*s,(y0-sy)*s,(x1-x0)*s,(y1-y0)*s);
     if(strokes.length)octx.drawImage(maskC,x0,y0,x1-x0,y1-y0,(x0-sx)*s,(y0-sy)*s,(x1-x0)*s,(y1-y0)*s);
     if(aiSel)octx.drawImage(aiSel.ov,x0,y0,x1-x0,y1-y0,(x0-sx)*s,(y0-sy)*s,(x1-x0)*s,(y1-y0)*s);}
+  if(lasso&&lasso.on){ // 指で囲んでいる線
+    const k=ow/(out.getBoundingClientRect().width||ow);octx.save();octx.strokeStyle='#d8443a';octx.lineWidth=3*k;octx.setLineDash([8*k,6*k]);octx.lineJoin=octx.lineCap='round';
+    octx.beginPath();lasso.p.forEach(([x,y],i)=>octx[i?'lineTo':'moveTo']((x-sx)*s,(y-sy)*s));octx.stroke();octx.restore();
+  }
   if(view.flip)octx.restore();
   const t=view.asp;
   if(['circle','dbl','star','heart','penta'].includes(t)){
@@ -443,7 +447,7 @@ function redrawMask(){mctx.clearRect(0,0,W,H);strokes.forEach(st=>{if(st.m){mctx
 function updEdit(){
   $('eraser').setAttribute('aria-pressed',erasing);$('esize').hidden=!erasing;$('undo').hidden=!erasing||!strokes.length;
   const es=$('esize');es.classList.toggle('big',eMode===1);es.classList.toggle('ai',eMode===2);
-  es.setAttribute('aria-label',['消しゴム：小','消しゴム：大','AI消しゴム：タップした物をまとめて消す'][eMode]);
+  es.setAttribute('aria-label',['消しゴム：小','消しゴム：大','AI消しゴム：タップした物か、指で囲んだ所を消す'][eMode]);
   const bk=document.querySelector('.book');bk.classList.toggle('erasing',erasing);bk.classList.toggle('aimode',eMode===2);
   if(!erasing||eMode!==2)clearSel();
   if(!erasing)$('ering').style.display='none';
@@ -457,6 +461,8 @@ function ring(e){
 out.addEventListener('pointerdown',e=>{
   out.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pts.size===1)tap={x:e.clientX,y:e.clientY,t:Date.now()};else tap=null;
+  if(erasing&&eMode===2&&pts.size===1&&proc)lasso={x:e.clientX,y:e.clientY,on:false,p:[toSrc(e.clientX,e.clientY).slice(0,2)]};
+  else if(lasso&&pts.size>1){lasso=null;draw();} // 2本指はズーム・移動
   if(erasing&&eMode!==2&&pts.size===1&&proc){const [x,y,f]=toSrc(e.clientX,e.clientY);curStroke={r:eRad()*f,p:[[x,y]]};strokes.push(curStroke);strokeSeg(curStroke,[x,y],[x,y]);draw();}
   else if(curStroke&&pts.size>1){ // 2本指になったら、いま消し始めた線は取り消してズームに切り替え
     strokes=strokes.filter(t=>t!==curStroke);curStroke=null;redrawMask();draw();
@@ -470,6 +476,7 @@ out.addEventListener('pointermove',e=>{
   const now=[...pts.values()];
   if(now.length===1){
     if(curStroke){const [x,y]=toSrc(e.clientX,e.clientY),pr=curStroke.p[curStroke.p.length-1];curStroke.p.push([x,y]);strokeSeg(curStroke,pr,[x,y]);}
+    else if(lasso){if(!lasso.on&&Math.hypot(e.clientX-lasso.x,e.clientY-lasso.y)>10)lasso.on=true;if(lasso.on)lasso.p.push(toSrc(e.clientX,e.clientY).slice(0,2));}
     else pan(now[0].x-old[0].x,now[0].y-old[0].y);
   }else{
     const m=a=>({x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}),dist=a=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;
@@ -481,13 +488,14 @@ out.addEventListener('pointermove',e=>{
 out.addEventListener('pointerleave',()=>{$('ering').style.display='none';});
 let tap=null;
 const up=e=>{
-  if(tap&&e.type==='pointerup'&&erasing&&eMode===2&&pts.size===1&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8&&Date.now()-tap.t<600)aiTap(e.clientX,e.clientY);
-  pts.delete(e.pointerId);if(!pts.size){if(curStroke)updEdit();curStroke=null;tap=null;}
+  if(lasso&&lasso.on&&e.type==='pointerup'&&pts.size===1){const p=lasso.p;lasso=null;lassoSel(p);}
+  else if(tap&&e.type==='pointerup'&&erasing&&eMode===2&&pts.size===1&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8&&Date.now()-tap.t<600)aiTap(e.clientX,e.clientY);
+  pts.delete(e.pointerId);if(!pts.size){if(curStroke)updEdit();curStroke=null;tap=null;if(lasso){lasso=null;draw();}}
 };
 out.addEventListener('pointerup',up);out.addEventListener('pointercancel',up);
 $('eraser').onclick=()=>{erasing=!erasing;updEdit();};
 $('esize').onclick=()=>{eMode=(eMode+1)%3;updEdit();
-  if(eMode===2){aiLoad();toast('AI<ruby>消<rt>け</rt></ruby>しゴム：<ruby>消<rt>け</rt></ruby>したい<ruby>物<rt>もの</rt></ruby>をタップ');}};
+  if(eMode===2){aiLoad();toast('AI<ruby>消<rt>け</rt></ruby>しゴム：<ruby>物<rt>もの</rt></ruby>をタップ／<ruby>指<rt>ゆび</rt></ruby>で<ruby>囲<rt>かこ</rt></ruby>む（<ruby>移動<rt>いどう</rt></ruby>は2<ruby>本指<rt>ほんゆび</rt></ruby>）');}};
 /* AI消しゴム：タップした物をAI（MediaPipe）で切り出す。1回目は赤く表示、選んだ所をもう一度タップで消す。
    写真はこの端末の中だけで処理する。ライブラリとモデル（約16MB）は初めて使うときだけ読み込む */
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
@@ -507,10 +515,12 @@ function colorPart(sel,sx,sy){
   for(let y=Math.max(0,y0-3);y<=Math.min(H-1,y0+3);y++)for(let x=Math.max(0,x0-3);x<=Math.min(W-1,x0+3);x++){const i=y*W+x;if(sel[i]){R+=d[i*4];G+=d[i*4+1];B+=d[i*4+2];c++;}}
   const out=new Uint8Array(W*H);if(!c)return {sel:out,n:0};
   R/=c;G/=c;B/=c;
-  const near=i=>{const r=d[i*4]-R,g=d[i*4+1]-G,b=d[i*4+2]-B;return r*r+g*g+b*b<75*75;};
+  // タップした色に近い所、または隣と少しずつしか変わらない所（グラデーション）を広げていく
+  const dd=(i,r0,g0,b0)=>{const r=d[i*4]-r0,g=d[i*4+1]-g0,b=d[i*4+2]-b0;return r*r+g*g+b*b;};
+  const ok=(j,i)=>{const s=dd(j,R,G,B);return s<75*75||(s<140*140&&dd(j,d[i*4],d[i*4+1],d[i*4+2])<12*12);};
   const st=[y0*W+x0];out[st[0]]=1;let n=1;
   while(st.length){const i=st.pop(),x=i%W;
-    for(const j of [x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<W*H&&!out[j]&&sel[j]&&near(j)){out[j]=1;n++;st.push(j);}}
+    for(const j of [x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<W*H&&!out[j]&&sel[j]&&ok(j,i)){out[j]=1;n++;st.push(j);}}
   return {sel:out,n};
 }
 /* 選択の内側の小さな抜け（ハイライト・模様など）を埋める。画面の端につながる所や大きな抜けはそのまま */
@@ -524,6 +534,26 @@ function fillHoles(sel){
       for(const j of [x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<W*H&&!sel[j]&&!seen[j]){seen[j]=1;st.push(j);comp.push(j);}}
     if(!edge&&comp.length<n*.3)comp.forEach(i=>sel[i]=1);
   }
+}
+/* 選んだ範囲 → 消す用（白）と表示用（赤）の画像 */
+function makeSel(sel,grow){
+  let g=sel;if(grow){const f=new Float32Array(W*H);for(let i=0;i<W*H;i++)f[i]=sel[i];g=maxF(f,grow);}
+  const on=new Uint8Array(W*H),c=document.createElement('canvas'),ov=document.createElement('canvas');c.width=ov.width=W;c.height=ov.height=H;
+  const ci=new ImageData(W,H),oi=new ImageData(W,H);
+  for(let i=0;i<W*H;i++)if(g[i]){on[i]=1;const j=i*4;ci.data[j]=ci.data[j+1]=ci.data[j+2]=ci.data[j+3]=255;oi.data[j]=216;oi.data[j+1]=68;oi.data[j+2]=58;oi.data[j+3]=110;}
+  c.getContext('2d').putImageData(ci,0,0);ov.getContext('2d').putImageData(oi,0,0);
+  return {c,ov,on};
+}
+/* 指で囲んだ内側を選ぶ（AIは使わない。思った範囲を確実に消せる） */
+function lassoSel(p){
+  if(p.length<5){draw();return;}
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.beginPath();p.forEach(([a,b],i)=>x[i?'lineTo':'moveTo'](a,b));x.closePath();x.fill();
+  const d=x.getImageData(0,0,W,H).data,sel=new Uint8Array(W*H);let n=0;
+  for(let i=0;i<W*H;i++)if(d[i*4+3]>127){sel[i]=1;n++;}
+  if(n<20){draw();return;}
+  aiSel=makeSel(sel,0);render();
+  toast('<ruby>囲<rt>かこ</rt></ruby>んだ<ruby>所<rt>ところ</rt></ruby>を<ruby>選<rt>えら</rt></ruby>びました。<ruby>赤<rt>あか</rt></ruby>い<ruby>所<rt>ところ</rt></ruby>をタップで<ruby>消<rt>け</rt></ruby>します');
 }
 function clearSel(){if(aiSel){aiSel=null;render();}}
 async function aiTap(X,Y){
@@ -543,15 +573,9 @@ async function aiTap(X,Y){
       const m=r.categoryMask;if(!m||m.width!==W||m.height!==H)return;
       const a=m.getAsUint8Array(),pick=a[at];
       let sel=new Uint8Array(W*H),n=0;for(let i=0;i<W*H;i++)if(a[i]===pick){sel[i]=1;n++;}
-      const col=colorPart(sel,sx,sy);if(col.n<n*.3)sel=col.sel; // タップした色の部分が物の一部（葉など）なら、その部分だけ
+      const col=colorPart(sel,sx,sy);if(col.n>=30)sel=col.sel; // AIは葉と茎などをまとめて1つと見るので、タップした色のまとまりだけにする
       fillHoles(sel);
-      const s=new Float32Array(W*H);for(let i=0;i<W*H;i++)s[i]=sel[i]?255:0;
-      const g=maxF(s,2),on=new Uint8Array(W*H); // ふちの線も消えるよう少し広げる
-      const c=document.createElement('canvas'),ov=document.createElement('canvas');c.width=ov.width=W;c.height=ov.height=H;
-      const ci=new ImageData(W,H),oi=new ImageData(W,H);
-      for(let i=0;i<W*H;i++)if(g[i]){on[i]=1;const j=i*4;ci.data[j]=ci.data[j+1]=ci.data[j+2]=ci.data[j+3]=255;oi.data[j]=216;oi.data[j+1]=68;oi.data[j+2]=58;oi.data[j+3]=110;}
-      c.getContext('2d').putImageData(ci,0,0);ov.getContext('2d').putImageData(oi,0,0);
-      aiSel={c,ov,on};
+      aiSel=makeSel(sel,3); // ふちの線も消えるよう少し広げる
     });
   }catch(e){}
   aiBusy=false;
