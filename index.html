@@ -150,7 +150,9 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
   .photo{transform:rotate(-1.5deg);grid-template-columns:auto auto;align-items:center;padding:6px 12px 6px 6px;margin:0 auto}
   .photo img{width:72px;height:54px}
   .knob{padding:4px 0 0}
-  body.typing .stage{position:relative}
+  body.typing #out{max-height:18vh}
+  body.typing .tools{display:none}
+  body.typing .book{padding-top:22px}
 }
 
 /* PC：写真ボタンは調整パネルの真上、「調整」の文字の左端にそろえる（タイトル行の高さ） */
@@ -619,20 +621,27 @@ function prePng(){
   if(!touch)return;const v=++pngVer;clearTimeout(pngT);
   pngT=setTimeout(()=>toBlob('image/png').then(b=>{if(b&&v===pngVer)pngReady={v,blob:b};}),400);
 }
-/* スマホ：ファイル名の入力中は線画エリアの固定を外し、入力欄をキーボードの上（見えている範囲の上から3割）に出す */
+/* スマホ：ファイル名の入力中はスケッチブックを上に小さく残し（図形ボタンは隠す）、そのすぐ下に入力欄を出す */
 let tyT=0;
+const stageEl=document.querySelector('.stage');
 const fitName=()=>{
   const vv=window.visualViewport;if(!vv||!document.body.classList.contains('typing'))return;
-  const r=$('fname').closest('.fname').getBoundingClientRect(),top=vv.offsetTop,bot=top+vv.height;
-  if(r.top<top+70||r.bottom>bot-24)scrollBy(0,r.top-(top+vv.height*.3));
+  const r=$('fname').closest('.fname').getBoundingClientRect(),want=Math.max(stageEl.getBoundingClientRect().bottom,vv.offsetTop)+10;
+  if(Math.abs(r.top-want)>6)scrollBy(0,r.top-want);
   unshift();
 };
 const unshift=()=>{if(document.body.classList.contains('typing')&&(scrollX||document.documentElement.scrollLeft))scrollTo(0,scrollY);};
 $('fname').addEventListener('focus',()=>{
   if(!touch||innerWidth>860)return;
-  clearTimeout(tyT);document.body.classList.add('typing');setTimeout(fitName,350);
+  clearTimeout(tyT);
+  if(!document.body.classList.contains('typing')){document.body.classList.add('typing');fitName();}
+  setTimeout(fitName,350);
 });
-$('fname').addEventListener('blur',()=>{tyT=setTimeout(()=>document.body.classList.remove('typing'),400);}); // すぐ戻すと、押したボタンの上に線画エリアがかぶるため少し待つ
+$('fname').addEventListener('blur',()=>{tyT=setTimeout(()=>{ // すぐ戻すと、押したボタンの上にスケッチブックがかぶるため少し待つ
+  document.body.classList.remove('typing'); // 元の大きさに戻したら、保存ボタンと入力欄をスケッチブックのすぐ下に見せる
+  const t=document.querySelector('.savebox').getBoundingClientRect().top,want=stageEl.getBoundingClientRect().bottom+10;
+  if(Math.abs(t-want)>6)scrollBy(0,t-want);
+},400);});
 if(window.visualViewport){visualViewport.addEventListener('resize',fitName);visualViewport.addEventListener('scroll',unshift);}
 addEventListener('scroll',unshift,{passive:true});
 const NOSAVE='この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。'+(ios?'Safari':'Chrome')+'で<ruby>開<rt>ひら</rt></ruby>いてください';
