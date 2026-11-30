@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>線画メーカー</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#d8443a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="線画メーカー">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ece6db,#1d1c1a);--card:light-dark(#fbf8f2,#2a2824);--ink:light-dark(#2a2723,#eeeae2);--sub:light-dark(#857d73,#a8a296);--line:light-dark(#dcd3c4,#45413a);--red:#d8443a;--leaf:#5a9a48}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:auto;padding:clamp(16px,3vw,32px) max(4vw,16px) 40px}
+rt{font-size:.5em;color:var(--sub)}
+ruby{ruby-align:center}
+body.nofuri rt{display:none}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{margin:0;font-size:clamp(26px,5vw,34px);line-height:1.2;display:flex;align-items:center;gap:10px}
+h1 svg{width:34px;height:34px;flex:none}
+.furi{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--card);font-size:14px;cursor:pointer;flex:none}
+.furi i{width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;transition:background .2s}
+.furi i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0004;transition:transform .2s}
+.furi[aria-pressed=true] i{background:var(--leaf)}
+.furi[aria-pressed=true] i::after{transform:translateX(14px)}
+
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.stage{position:sticky;top:16px;z-index:5}
+.book{position:relative;background:#fff;border-radius:6px 6px 14px 14px;padding:32px 16px 16px;box-shadow:0 1px 0 var(--line),0 18px 36px -20px #0007;display:grid;place-items:center}
+.book::before{content:"";position:absolute;left:18px;right:18px;top:-9px;height:26px;background:radial-gradient(circle at 50% 17px,var(--bg) 4.5px,transparent 5.5px) 0 0/26px 26px repeat-x,linear-gradient(90deg,transparent 0 9px,#9b958b 9px 11px,transparent 11px) 0 0/26px 14px repeat-x}
+#out{display:block;width:auto;height:auto;max-width:100%;max-height:66vh;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#out:active{cursor:grabbing}
+.edit{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:2}
+.eb{width:42px;height:42px;border-radius:50%;border:1.5px solid #d9d4c8;background:#fff;color:#4a463f;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 4px 10px -6px #0006}
+.eb[hidden]{display:none}
+.eb svg{width:22px;height:22px}
+.eb.emain[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.eb i{display:block;border-radius:50%;background:#4a463f;width:8px;height:8px}
+.eb.big i{width:18px;height:18px}
+.book.erasing #out{cursor:none}
+.ering{position:absolute;left:0;top:0;border:2px solid var(--leaf);border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%);z-index:3}
+.tools{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px}
+.grp{display:flex;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:3px}
+.tb{min-width:40px;height:42px;padding:0 6px;border:0;border-radius:11px;background:transparent;display:grid;place-items:center;cursor:pointer;font-size:14px;font-variant-numeric:tabular-nums}
+.tb[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.tb svg{width:22px;height:22px}
+.tb.flip{color:var(--leaf);margin-left:6px;box-shadow:inset 0 0 0 1.5px var(--leaf)}
+.tb.flip[aria-pressed=true]{background:var(--leaf);color:#fff;box-shadow:none}
+#zv{min-width:58px}
+
+.side{display:grid;gap:22px}
+.photo{justify-self:center;display:grid;gap:6px;padding:8px 8px 10px;background:#fff;border:0;border-radius:3px;box-shadow:0 10px 20px -12px #0008;transform:rotate(-2.5deg);cursor:pointer;color:#5d574f;transition:transform .2s}
+.photo:hover{transform:rotate(0) scale(1.03)}
+.photo img{width:150px;height:110px;object-fit:cover;display:block;background:#eee}
+.photo .lb{font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
+.photo svg{width:18px;height:18px}
+.photo rt{color:#8a8278}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px clamp(22px,4vw,30px) 22px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.head b{font-size:17px}
+.hbtns{display:flex;gap:6px;align-items:center}
+.slot{display:inline-flex;align-items:center;gap:3px;min-height:40px;padding:0 11px;border-radius:20px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:15px;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.slot svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.slot.on{border-color:var(--red)}
+.slot.on svg{fill:var(--red);stroke:var(--red)}
+.reset{min-height:40px;padding:0 4px;border:0;background:none;color:var(--sub);font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.knob{padding:8px 0 0}
+.lab{display:flex;justify-content:space-between;align-items:flex-end;font-size:15px}
+.lab output{min-width:2.6em;text-align:center;font-variant-numeric:tabular-nums;background:var(--bg);border-radius:10px;padding:0 8px;font-size:15px}
+.row{display:flex;align-items:center;gap:6px}
+.end{flex:none;width:3.6em;font-size:13px;line-height:1.25;color:var(--sub);text-align:center}
+/* 自作スライダー：行全体が当たり判定。タップでその位置へ、横になぞると追従 */
+.sl{flex:1;position:relative;height:58px;margin:0 16px;touch-action:pan-y;cursor:pointer;outline:none;--p:50%;-webkit-tap-highlight-color:transparent}
+.sl::before{content:"";position:absolute;inset:0 -16px}
+.tr{position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--line);overflow:hidden}
+.ticks{position:absolute;left:0;right:0;top:50%;height:0}
+.ticks i{position:absolute;top:-3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--sub);opacity:.6}
+.fill{height:100%;width:var(--p);background:color-mix(in srgb,var(--red) 45%,var(--line))}
+.th{position:absolute;top:50%;left:var(--p);width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;background:#fff;border:3px solid var(--red);box-shadow:0 2px 6px #0004;transition:transform .12s}
+.sl.drag .th{transform:scale(1.18)}
+.sl:focus-visible .th{outline:3px solid var(--red);outline-offset:3px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.btn{min-height:52px;border-radius:26px;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--ink);background:transparent;transition:transform .1s}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+.btn.main rt{color:#fff;opacity:.85}
+.btn svg{width:20px;height:20px}
+
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--card);padding:10px 18px;border-radius:22px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast rt{color:inherit;opacity:.7}
+body.over .book{outline:3px dashed var(--red);outline-offset:6px}
+.fname{display:flex;align-items:center;gap:12px;margin-top:12px;min-height:52px;border:1.5px solid var(--line);border-radius:26px;padding:0 6px 0 20px;background:var(--bg)}
+.fname:focus-within{border-color:var(--red)}
+.fname>span{flex:none;font-size:15px;color:var(--sub)}
+.fin{flex:1;min-width:0;position:relative;display:flex;align-items:center}
+.ph{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sub);font-size:16px;white-space:nowrap}
+.fin input:not(:placeholder-shown)+.ph{display:none}
+.fname input{flex:1;width:100%;min-width:0;height:48px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:17px;outline:none}
+.btn:disabled{opacity:.4;cursor:default}
+.tmsg{margin-left:10px;font-size:14px;font-weight:500;color:var(--leaf);opacity:0;transition:opacity .2s}
+.tmsg.show{opacity:1}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.chip{min-height:40px;padding:0 16px;border-radius:20px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip[aria-pressed=true] rt{color:inherit;opacity:.7}
+.count{font-variant-numeric:tabular-nums;color:var(--sub);font-size:15px}
+.thumbs{display:flex;gap:14px;overflow-x:auto;padding:14px 4px 8px;min-height:112px;align-items:center}
+.thumb{position:relative;flex:none;width:72px;height:92px;background:#fff;border-radius:4px;box-shadow:0 5px 12px -7px #0009;display:grid;place-items:center}
+.thumb img{max-width:64px;max-height:84px;display:block}
+.thumb i{position:absolute;left:5px;bottom:2px;font-style:normal;font-size:11px;color:#8a8278}
+.thumb button{position:absolute;top:-10px;right:-10px;width:32px;height:32px;border-radius:50%;border:2px solid var(--card);background:var(--ink);color:var(--card);display:grid;place-items:center;cursor:pointer;padding:0}
+.thumb button svg{width:14px;height:14px}
+.empty{color:var(--sub);font-size:14px}
+#printArea{display:none}
+.pg{height:276mm;display:flex;align-items:center;justify-content:center;break-after:page;page-break-after:always;overflow:hidden}
+.pg.land{page:land;height:189mm;width:277mm}
+.pg:last-child{break-after:auto;page-break-after:auto}
+.pg img{max-width:100%;max-height:100%}
+@page{size:A4 portrait;margin:10mm}
+@page land{size:A4 landscape;margin:10mm}
+
+@media(max-width:860px){
+  .main{grid-template-columns:1fr;gap:14px}
+  .stage{top:0;margin:0 calc(-1*max(4vw,16px));padding:12px max(4vw,16px) 10px;background:var(--bg);box-shadow:0 10px 12px -12px #0006}
+  .book{padding:26px 10px 10px}
+  #out{max-height:36vh}
+  .tools{margin-top:8px;flex-wrap:nowrap}
+  .tools .grp:first-child{flex:1;overflow-x:auto;scrollbar-width:none}
+  .tools .grp:first-child::-webkit-scrollbar{display:none}
+  .tools .grp:first-child .tb{flex:none}
+  .tools .grp:last-child{flex:none}
+  #zv{min-width:50px}
+  .side{gap:14px}
+  .photo{transform:rotate(-1.5deg);grid-template-columns:auto auto;align-items:center;padding:6px 12px 6px 6px;margin:0 auto}
+  .photo img{width:72px;height:54px}
+  .knob{padding:4px 0 0}
+}
+
+/* PC：写真ボタンは調整パネルの真上、「調整」の文字の左端にそろえる（タイトル行の高さ） */
+@media(min-width:861px){
+  header{min-height:66px}
+  .side{position:relative}
+  .photo{position:absolute;left:clamp(22px,4vw,30px);bottom:calc(100% + 14px);transform:rotate(-1.5deg);grid-template-columns:auto auto;align-items:center;padding:6px 14px 6px 6px;z-index:6}
+  .photo:hover{transform:scale(1.04)}
+  .photo img{width:72px;height:54px}
+  .panel:not(.tray){display:flex;flex-direction:column;justify-content:space-between}
+  .panel:not(.tray) .acts{margin-top:14px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body{background:#fff}.wrap,#toast{display:none!important}#printArea{display:block}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>
+    <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 32l3-9L27 7l6 6-16 16-9 3z"/><path d="M24 10l6 6"/><path d="M11 23l6 6" stroke="#d8443a"/></svg>
+    <span><ruby>線画<rt>せんが</rt></ruby>メーカー</span>
+  </h1>
+  <button class="furi" id="furi" aria-pressed="true">ふりがな<i></i></button>
+</header>
+
+<div class="main">
+  <div class="stage">
+    <div class="book"><canvas id="out" aria-label="線画（2本指やホイールで拡大、ドラッグで移動）"></canvas>
+      <div class="edit" role="group" aria-label="消しゴム">
+        <button class="eb" id="undo" aria-label="消した線を戻す" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+        <button class="eb" id="esize" aria-label="消しゴムの大きさ" hidden><i></i></button>
+        <button class="eb emain" id="eraser" aria-pressed="false" aria-label="消しゴム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14.5 4.5l5 5L10 19H5l-1.5-1.5a2 2 0 0 1 0-2.8z"/><path d="M9 10l5 5M10 19h10" stroke-linecap="round"/></svg></button>
+      </div>
+      <div class="ering" id="ering"></div>
+    </div>
+    <div class="tools">
+      <div class="grp" role="group" aria-label="形">
+        <button class="tb" data-a="orig" aria-pressed="true" aria-label="元の形"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6" stroke-linecap="round"/></svg></button>
+        <button class="tb" data-a="tall" aria-pressed="false" aria-label="用紙・縦（A4・B5など）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></button>
+        <button class="tb" data-a="wide" aria-pressed="false" aria-label="用紙・横（A4・B5など）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6h14l4 4v8H3z"/><path d="M17 6v4h4"/></svg></button>
+        <button class="tb" data-a="sq" aria-pressed="false" aria-label="正方形"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+      
+        <button class="tb" data-a="circle" aria-pressed="false" aria-label="丸"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg></button>
+        <button class="tb" data-a="dbl" aria-pressed="false" aria-label="二重丸"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/></svg></button>
+        <button class="tb" data-a="star" aria-pressed="false" aria-label="星"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
+        <button class="tb" data-a="heart" aria-pressed="false" aria-label="ハート"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+        <button class="tb" data-a="penta" aria-pressed="false" aria-label="正五角形"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l8.5 6.2-3.2 10H6.7l-3.2-10z"/></svg></button>
+      
+        <button class="tb flip" id="flip" aria-pressed="false" aria-label="左右反転"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 7L3 17h6z"/><path d="M15 7l6 10h-6z"/></svg></button>
+      </div>
+      <div class="grp" role="group" aria-label="ズーム">
+        <button class="tb" id="zout" aria-label="縮小"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12"/></svg></button>
+        <button class="tb" id="zv" aria-label="ズームを元に戻す">100%</button>
+        <button class="tb" id="zin" aria-label="拡大"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="side">
+    <button class="photo" id="pick" aria-label="写真を選ぶ">
+      <img id="src" alt="">
+      <span class="lb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span><ruby>写真<rt>しゃしん</rt></ruby>を<ruby>選<rt>えら</rt></ruby>ぶ</span></span>
+    </button>
+
+    <div class="panel">
+      <div class="head">
+        <b><ruby>調整<rt>ちょうせい</rt></ruby></b>
+        <div class="hbtns">
+          <button class="slot" data-i="0" aria-label="お気に入り1"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>1</button>
+          <button class="slot" data-i="1" aria-label="お気に入り2"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>2</button>
+          <button class="reset" id="reset"><ruby>元<rt>もと</rt></ruby>に<ruby>戻<rt>もど</rt></ruby>す</button>
+        </div>
+      </div>
+      <div class="knob">
+        <div class="lab"><span id="lamt"><ruby>線<rt>せん</rt></ruby>の<ruby>濃<rt>こ</rt></ruby>さ</span><output id="vamt"></output></div>
+        <div class="row"><span class="end"><ruby>薄<rt>うす</rt></ruby>い</span><div class="sl" id="amt" role="slider" tabindex="0" aria-labelledby="lamt" data-min="1" data-max="5"><div class="tr"><div class="fill"></div></div><div class="th"></div></div><span class="end"><ruby>濃<rt>こ</rt></ruby>い</span></div>
+      </div>
+      <div class="knob">
+        <div class="lab"><span id="lth"><ruby>線<rt>せん</rt></ruby>の<ruby>太<rt>ふと</rt></ruby>さ</span><output id="vth"></output></div>
+        <div class="row"><span class="end"><ruby>細<rt>ほそ</rt></ruby>い</span><div class="sl" id="th" role="slider" tabindex="0" aria-labelledby="lth" data-min="1" data-max="5"><div class="tr"><div class="fill"></div></div><div class="th"></div></div><span class="end"><ruby>太<rt>ふと</rt></ruby>い</span></div>
+      </div>
+      <div class="knob">
+        <div class="lab"><span id="lsm"><ruby>影<rt>かげ</rt></ruby>の<ruby>広<rt>ひろ</rt></ruby>さ</span><output id="vsm"></output></div>
+        <div class="row"><span class="end"><ruby>輪郭<rt>りんかく</rt></ruby><br>だけ</span><div class="sl" id="sm" role="slider" tabindex="0" aria-labelledby="lsm" data-min="1" data-max="5"><div class="tr"><div class="fill"></div></div><div class="th"></div></div><span class="end"><ruby>影<rt>かげ</rt></ruby>まで</span></div>
+      </div>
+      <div class="savebox">
+      <div class="acts">
+        <button class="btn main" id="saveImg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6" stroke-linecap="round"/></svg><span><ruby>画像<rt>がぞう</rt></ruby>で<ruby>保存<rt>ほぞん</rt></ruby></span></button>
+        <button class="btn" id="addTray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/></svg><span>トレイに<ruby>追加<rt>ついか</rt></ruby></span></button>
+      </div>
+      <label class="fname"><span>ファイル<ruby>名<rt>めい</rt></ruby></span><span class="fin"><input id="fname" type="text" placeholder=" " autocomplete="off" enterkeyhint="done"><span class="ph">（<ruby>例<rt>れい</rt></ruby>）りんご</span></span></label>
+      </div>
+    </div>
+
+    <div class="panel tray">
+      <div class="head"><b>PDF・<ruby>印刷<rt>いんさつ</rt></ruby>トレイ<span class="tmsg" id="tmsg" role="status"></span></b><span class="count" id="count">0/10</span></div>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="opts">
+        <button class="chip" id="optLight" aria-pressed="false">うすく（なぞり<ruby>用<rt>よう</rt></ruby>）</button>
+        <button class="chip" id="optGrid" aria-pressed="false">マス<ruby>目<rt>め</rt></ruby></button>
+      </div>
+      <div class="acts">
+        <button class="btn main" id="savePdf" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M9 14l3 3 3-3"/></svg><span>PDFで<ruby>保存<rt>ほぞん</rt></ruby></span></button>
+        <button class="btn" id="printTray" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z"/></svg><span>まとめて<ruby>印刷<rt>いんさつ</rt></ruby></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+</div>
+<div id="toast" role="status"></div>
+<div id="printArea"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={amt:3,sm:2,th:1},KEYS=['amt','sm','th'],ASP={sq:1,tall:1/Math.SQRT2,wide:Math.SQRT2,circle:1,dbl:1,star:1,heart:1,penta:1},ZMIN=.3;
+const out=$('out'),octx=out.getContext('2d');
+let W=0,H=0,gray=null,proc=null,timer=0,raf=0;
+const view={asp:'orig',z:1,cx:0,cy:0,flip:false};
+/* 消しゴム：消した跡は写真の座標で記録（ズーム・反転・調整を変えても残る） */
+const maskC=document.createElement('canvas'),mctx=maskC.getContext('2d');
+let strokes=[],curStroke=null,erasing=false,eBig=false;
+
+/* サンプル画像 */
+function sample(){
+  const c=document.createElement('canvas');c.width=600;c.height=600;const x=c.getContext('2d');
+  x.fillStyle='#f6f2e8';x.fillRect(0,0,600,600);
+  x.fillStyle='#d8d0c0';x.beginPath();x.ellipse(300,520,190,34,0,0,7);x.fill();
+  const g=x.createRadialGradient(240,250,20,300,320,230);g.addColorStop(0,'#ff8a70');g.addColorStop(.6,'#c8281e');g.addColorStop(1,'#7a1410');
+  x.fillStyle=g;x.beginPath();x.moveTo(300,200);
+  x.bezierCurveTo(390,140,520,190,500,330);x.bezierCurveTo(485,450,390,520,300,490);
+  x.bezierCurveTo(210,520,115,450,100,330);x.bezierCurveTo(80,190,210,140,300,200);x.fill();
+  x.strokeStyle='#5a3a1c';x.lineWidth=14;x.lineCap='round';x.beginPath();x.moveTo(300,205);x.quadraticCurveTo(295,150,320,110);x.stroke();
+  x.fillStyle='#4f9a3a';x.beginPath();x.moveTo(318,150);x.quadraticCurveTo(380,90,440,120);x.quadraticCurveTo(390,180,318,150);x.fill();
+  x.fillStyle='#ffffff99';x.beginPath();x.ellipse(200,280,26,46,-.5,0,7);x.fill();
+  return c.toDataURL('image/png');
+}
+
+function load(url){
+  const im=new Image();
+  im.onload=()=>{
+    $('src').src=url;
+    const k=Math.min(1,1600/Math.max(im.width,im.height));
+    W=Math.max(1,Math.round(im.width*k));H=Math.max(1,Math.round(im.height*k));
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);
+    const d=x.getImageData(0,0,W,H).data;gray=new Float32Array(W*H);
+    for(let i=0;i<W*H;i++)gray[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+    view.z=1;view.cx=W/2;view.cy=H/2;
+    maskC.width=W;maskC.height=H;strokes=[];curStroke=null;updEdit();
+    process();
+  };
+  im.src=url;
+}
+
+/* 線画の計算（写真全体を一度だけ処理） */
+function boxBlur(a,r){
+  let src=a,tmp=new Float32Array(W*H),dst=new Float32Array(W*H);
+  for(let pass=0;pass<3;pass++){
+    for(let y=0;y<H;y++){let s=0,o=y*W;
+      for(let i=-r;i<=r;i++)s+=src[o+Math.min(W-1,Math.max(0,i))];
+      for(let x=0;x<W;x++){tmp[o+x]=s/(2*r+1);s+=src[o+Math.min(W-1,x+r+1)]-src[o+Math.max(0,x-r)];}}
+    for(let x=0;x<W;x++){let s=0;
+      for(let i=-r;i<=r;i++)s+=tmp[Math.min(H-1,Math.max(0,i))*W+x];
+      for(let y=0;y<H;y++){dst[y*W+x]=s/(2*r+1);s+=tmp[Math.min(H-1,y+r+1)*W+x]-tmp[Math.max(0,y-r)*W+x];}}
+    src=dst;dst=pass===0?new Float32Array(W*H):dst;
+  }
+  return src;
+}
+function process(){
+  if(!gray)return;
+  const amt=[20,35,50,65,80][vals.amt-1],th=vals.th-1,sm=[0,2,4,6,8][vals.sm-1];
+  const sc=Math.max(1,Math.max(W,H)/1200);
+  const inv=new Float32Array(W*H);for(let i=0;i<W*H;i++)inv[i]=255-gray[i];
+  const b=boxBlur(inv,Math.round((2+sm*2)*sc)),k=.5+amt/30;
+  let v=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++){const d=Math.min(255,gray[i]*255/Math.max(1,255-b[i]));v[i]=255-Math.min(255,(255-d)*k);}
+  for(let r=0;r<Math.round(th*sc);r++){const n=v.slice();
+    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;n[i]=Math.min(v[i],v[i-1],v[i+1],v[i-W],v[i+W]);}v=n;}
+  const px=new Uint8ClampedArray(W*H*4);
+  for(let i=0;i<W*H;i++){px[i*4]=px[i*4+1]=px[i*4+2]=v[i];px[i*4+3]=255;}
+  proc=proc||document.createElement('canvas');proc.width=W;proc.height=H;
+  proc.getContext('2d').putImageData(new ImageData(px,W,H),0,0);
+  render();
+}
+
+/* ズーム・トリミング */
+function size(){
+  const a=view.asp==='orig'?W/H:ASP[view.asp];
+  let bw=W,bh=W/a;if(bh>H){bh=H;bw=H*a;}
+  return [bw/view.z,bh/view.z];
+}
+function clampView(){
+  const [rw,rh]=size();
+  view.cx=rw>=W?W/2:Math.min(W-rw/2,Math.max(rw/2,view.cx));
+  view.cy=rh>=H?H/2:Math.min(H-rh/2,Math.max(rh/2,view.cy));
+}
+/* 型抜き（○◎☆♡⬠）：単位正方形の座標で形をなぞる */
+function shapePath(c,t,w,h,inset){
+  const cx=w/2,cy=h/2,R=w*(.48-(inset||0));c.beginPath();
+  if(t==='circle'||t==='dbl'){c.arc(cx,cy,R,0,Math.PI*2);}
+  else if(t==='star'||t==='penta'){
+    const n=t==='star'?10:5,y0=t==='penta'?h*.53:h*.52;
+    for(let i=0;i<n;i++){const r=t==='star'&&i%2?R*.4:R,a=-Math.PI/2+i*Math.PI*2/n;c.lineTo(cx+r*Math.cos(a),y0+r*Math.sin(a));}
+    c.closePath();
+  }else if(t==='heart'){
+    const k=1-(inset||0)*2.2,X=x=>cx+(x-.5)*w*k,Y=y=>cy+(y-.52)*h*k;
+    c.moveTo(X(.5),Y(.92));
+    c.bezierCurveTo(X(.12),Y(.66),X(-.01),Y(.32),X(.24),Y(.15));
+    c.bezierCurveTo(X(.37),Y(.07),X(.48),Y(.15),X(.5),Y(.27));
+    c.bezierCurveTo(X(.52),Y(.15),X(.63),Y(.07),X(.76),Y(.15));
+    c.bezierCurveTo(X(1.01),Y(.32),X(.88),Y(.66),X(.5),Y(.92));
+    c.closePath();
+  }
+}
+function render(){
+  if(!proc)return;clampView();
+  const [rw,rh]=size(),s=1600/Math.max(rw,rh),ow=Math.round(rw*s),oh=Math.round(rh*s);
+  if(out.width!==ow||out.height!==oh){out.width=ow;out.height=oh;}
+  octx.globalCompositeOperation='source-over';
+  octx.fillStyle='#fff';octx.fillRect(0,0,ow,oh);
+  octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality='high';
+  // 写真の外側まで縮小したときは、写真がある部分だけを描く（外は白）
+  const sx=view.cx-rw/2,sy=view.cy-rh/2,x0=Math.max(0,sx),y0=Math.max(0,sy),x1=Math.min(W,sx+rw),y1=Math.min(H,sy+rh);
+  if(view.flip){octx.save();octx.translate(ow,0);octx.scale(-1,1);}
+  if(x1>x0&&y1>y0){octx.drawImage(proc,x0,y0,x1-x0,y1-y0,(x0-sx)*s,(y0-sy)*s,(x1-x0)*s,(y1-y0)*s);
+    if(strokes.length)octx.drawImage(maskC,x0,y0,x1-x0,y1-y0,(x0-sx)*s,(y0-sy)*s,(x1-x0)*s,(y1-y0)*s);}
+  if(view.flip)octx.restore();
+  const t=view.asp;
+  if(['circle','dbl','star','heart','penta'].includes(t)){
+    octx.globalCompositeOperation='destination-in';shapePath(octx,t,ow,oh);octx.fill();
+    octx.globalCompositeOperation='destination-over';octx.fillStyle='#fff';octx.fillRect(0,0,ow,oh);
+    octx.globalCompositeOperation='source-over';octx.strokeStyle='#333';octx.lineWidth=ow*.006;octx.lineJoin='round';
+    shapePath(octx,t,ow,oh);octx.stroke();
+    if(t==='dbl'){shapePath(octx,t,ow,oh,.035);octx.stroke();}
+  }
+  $('zv').textContent=Math.round(view.z*100)+'%';
+  align();
+}
+/* PC：調整パネルの下端を、形ボタンの行の下端にそろえる */
+let alignLast='';
+function align(){
+  const panel=document.querySelector('.panel'),book=document.querySelector('.book'),stage=document.querySelector('.stage');
+  if(innerWidth<=860){panel.style.minHeight=book.style.minHeight='';return;}
+  panel.style.minHeight=book.style.minHeight='';
+  const sh=stage.offsetHeight,ph=panel.offsetHeight,t=Math.max(sh,ph);
+  book.style.minHeight=(book.offsetHeight+t-sh)+'px';panel.style.minHeight=t+'px';
+}
+addEventListener('resize',()=>align());
+if(document.fonts)document.fonts.ready.then(()=>align());
+const draw=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render();});};
+function pan(dx,dy){const [rw]=size(),f=rw/out.getBoundingClientRect().width;view.cx-=(view.flip?-dx:dx)*f;view.cy-=dy*f;}
+function zoomAt(k,X,Y){
+  const r=out.getBoundingClientRect(),[rw,rh]=size(),f=rw/r.width,mx=view.flip?r.right-X:X-r.left,my=Y-r.top;
+  const fx=view.cx-rw/2+mx*f,fy=view.cy-rh/2+my*f;
+  view.z=Math.min(8,Math.max(ZMIN,view.z*k));
+  const [rw2,rh2]=size(),f2=rw2/r.width;
+  view.cx=fx+rw2/2-mx*f2;view.cy=fy+rh2/2-my*f2;
+}
+const center=()=>{const r=out.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];};
+
+const pts=new Map();
+function toSrc(X,Y){
+  const r=out.getBoundingClientRect(),[rw,rh]=size(),f=rw/r.width,mx=view.flip?r.right-X:X-r.left;
+  return [view.cx-rw/2+mx*f,view.cy-rh/2+(Y-r.top)*f,f];
+}
+function strokeSeg(st,a,b){
+  mctx.strokeStyle='#fff';mctx.fillStyle='#fff';mctx.lineCap=mctx.lineJoin='round';mctx.lineWidth=st.r*2;
+  mctx.beginPath();mctx.moveTo(a[0],a[1]);mctx.lineTo(b[0],b[1]);mctx.stroke();
+}
+function redrawMask(){mctx.clearRect(0,0,W,H);strokes.forEach(st=>{for(let i=0;i<st.p.length;i++)strokeSeg(st,st.p[Math.max(0,i-1)],st.p[i]);});}
+function updEdit(){
+  $('eraser').setAttribute('aria-pressed',erasing);$('esize').hidden=!erasing;$('undo').hidden=!erasing||!strokes.length;
+  $('esize').classList.toggle('big',eBig);document.querySelector('.book').classList.toggle('erasing',erasing);
+  if(!erasing)$('ering').style.display='none';
+}
+const eRad=()=>eBig?30:11; // 画面上の半径(px)
+function ring(e){
+  const g=$('ering');if(!erasing||e.pointerType!=='mouse'){g.style.display='none';return;}
+  const b=document.querySelector('.book').getBoundingClientRect(),d=eRad()*2;
+  g.style.display='block';g.style.width=g.style.height=d+'px';g.style.left=(e.clientX-b.left)+'px';g.style.top=(e.clientY-b.top)+'px';
+}
+out.addEventListener('pointerdown',e=>{
+  out.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(erasing&&pts.size===1&&proc){const [x,y,f]=toSrc(e.clientX,e.clientY);curStroke={r:eRad()*f,p:[[x,y]]};strokes.push(curStroke);strokeSeg(curStroke,[x,y],[x,y]);draw();}
+  else if(curStroke&&pts.size>1){ // 2本指になったら、いま消し始めた線は取り消してズームに切り替え
+    strokes=strokes.filter(t=>t!==curStroke);curStroke=null;redrawMask();draw();
+  }
+});
+out.addEventListener('pointermove',e=>{
+  ring(e);
+  if(!pts.has(e.pointerId))return;
+  const old=[...pts.values()].map(p=>({...p}));
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const now=[...pts.values()];
+  if(now.length===1){
+    if(curStroke){const [x,y]=toSrc(e.clientX,e.clientY),pr=curStroke.p[curStroke.p.length-1];curStroke.p.push([x,y]);strokeSeg(curStroke,pr,[x,y]);}
+    else pan(now[0].x-old[0].x,now[0].y-old[0].y);
+  }else{
+    const m=a=>({x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}),dist=a=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;
+    const m0=m(old),m1=m(now);
+    zoomAt(dist(now)/dist(old),m0.x,m0.y);pan(m1.x-m0.x,m1.y-m0.y);
+  }
+  draw();
+});
+out.addEventListener('pointerleave',()=>{$('ering').style.display='none';});
+const up=e=>{pts.delete(e.pointerId);if(!pts.size){if(curStroke)updEdit();curStroke=null;}};
+out.addEventListener('pointerup',up);out.addEventListener('pointercancel',up);
+$('eraser').onclick=()=>{erasing=!erasing;updEdit();};
+$('esize').onclick=()=>{eBig=!eBig;updEdit();};
+$('undo').onclick=()=>{strokes.pop();redrawMask();updEdit();render();};
+out.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);draw();},{passive:false});
+out.addEventListener('dblclick',()=>{view.z=1;draw();});
+$('zin').onclick=()=>{zoomAt(1.25,...center());draw();};
+$('zout').onclick=()=>{zoomAt(.8,...center());draw();};
+$('zv').onclick=()=>{view.z=1;draw();};
+$('flip').onclick=()=>{view.flip=!view.flip;$('flip').setAttribute('aria-pressed',view.flip);render();};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+  view.asp=b.dataset.a;
+  document.querySelectorAll('[data-a]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  render();
+});
+
+/* パラメータ */
+const vals={...DEF};
+const later=()=>{clearTimeout(timer);timer=setTimeout(process,80);};
+function setVal(k,v,fire){
+  const el=$(k),mn=+el.dataset.min,mx=+el.dataset.max;
+  v=Math.round(Math.min(mx,Math.max(mn,v)));
+  const changed=vals[k]!==v;vals[k]=v;
+  el.style.setProperty('--p',((v-mn)/(mx-mn)*100)+'%');
+  el.setAttribute('aria-valuemin',mn);el.setAttribute('aria-valuemax',mx);el.setAttribute('aria-valuenow',v);
+  $('v'+k).textContent=v;
+  if(fire&&changed)later();
+}
+KEYS.forEach(k=>{
+  const el=$(k),mn=+el.dataset.min,mx=+el.dataset.max;let st=null;
+  const tk=document.createElement('div');tk.className='ticks';
+  for(let v=mn;v<=mx;v++){const d=document.createElement('i');d.style.left=((v-mn)/(mx-mn)*100)+'%';tk.append(d);}
+  el.insertBefore(tk,el.querySelector('.th'));
+  const fromX=x=>{const r=el.getBoundingClientRect();setVal(k,mn+(x-r.left)/r.width*(mx-mn),true);};
+  const onThumb=x=>{const t=el.querySelector('.th').getBoundingClientRect();return Math.abs(x-(t.left+t.width/2))<26;};
+  el.addEventListener('pointerdown',e=>{
+    st={x:e.clientX,y:e.clientY,on:false,thumb:onThumb(e.clientX)};
+    if(e.pointerType==='mouse'){st.on=true;el.setPointerCapture(e.pointerId);el.classList.add('drag');fromX(e.clientX);}
+  });
+  el.addEventListener('pointermove',e=>{
+    if(!st)return;
+    const dx=e.clientX-st.x,dy=e.clientY-st.y;
+    if(!st.on){
+      if(Math.abs(dx)>5&&Math.abs(dx)>=Math.abs(dy)){st.on=true;el.setPointerCapture(e.pointerId);el.classList.add('drag');}
+      else if(Math.abs(dy)>10){st=null;return;}
+    }
+    if(st.on)fromX(e.clientX);
+  });
+  const end=e=>{if(st&&!st.on&&e.type==='pointerup'&&!st.thumb)fromX(e.clientX);st=null;el.classList.remove('drag');};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('keydown',e=>{
+    const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
+    if(d){e.preventDefault();setVal(k,vals[k]+d,true);}
+    else if(e.key==='Home'){e.preventDefault();setVal(k,mn,true);}
+    else if(e.key==='End'){e.preventDefault();setVal(k,mx,true);}
+  });
+});
+const cur=()=>({...vals});
+function apply(p){KEYS.forEach(k=>{if(p[k]!=null)setVal(k,p[k]);});process();}
+$('reset').onclick=()=>apply(DEF);
+
+let tt=0;
+function toast(html){const t=$('toast');t.innerHTML=html;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800);}
+
+/* お気に入りスロット：タップで保存／呼び出し、長押しで上書き */
+let slots=[null,null];
+try{const s=JSON.parse(localStorage.getItem('senga-slots5'));if(Array.isArray(s))slots=s;}catch(e){}
+const store=()=>{try{localStorage.setItem('senga-slots5',JSON.stringify(slots));}catch(e){}};
+const paint=()=>document.querySelectorAll('.slot').forEach(b=>b.classList.toggle('on',!!slots[b.dataset.i]));
+document.querySelectorAll('.slot').forEach(b=>{
+  const i=+b.dataset.i,n=i+1;let lt=0,long=false;
+  b.addEventListener('pointerdown',()=>{long=false;lt=setTimeout(()=>{long=true;slots[i]=cur();store();paint();toast('★'+n+'に<ruby>上書<rt>うわが</rt></ruby>きしました');},600);});
+  const cancel=()=>clearTimeout(lt);
+  b.addEventListener('pointerup',cancel);b.addEventListener('pointerleave',cancel);b.addEventListener('pointercancel',cancel);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  b.addEventListener('click',()=>{
+    if(long)return;
+    if(!slots[i]){slots[i]=cur();store();paint();toast('★'+n+'に<ruby>保存<rt>ほぞん</rt></ruby>（<ruby>長押<rt>ながお</rt></ruby>しで<ruby>上書<rt>うわが</rt></ruby>き）');}
+    else{apply(slots[i]);toast('★'+n+'を<ruby>呼<rt>よ</rt></ruby>び<ruby>出<rt>だ</rt></ruby>しました');}
+  });
+});
+
+/* 保存（画像） */
+const fname=()=>(($('fname').value||'').trim().replace(/[\\/:*?"<>|]/g,'').slice(0,40))||'線画';
+const touch=matchMedia('(pointer:coarse)').matches;
+const toBlob=(type,q)=>new Promise(r=>out.toBlob(r,type,q));
+function download(blob,name){
+  const u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),10000);
+}
+async function share(file){ // true=完了 false=キャンセル null=使えない
+  if(!(navigator.canShare&&navigator.canShare({files:[file]})))return null;
+  try{await navigator.share({files:[file]});return true;}
+  catch(e){return e.name==='AbortError'?false:null;}
+}
+$('saveImg').onclick=async()=>{
+  if(!proc)return;
+  const nm=fname()+'.png',blob=await toBlob('image/png'),f=new File([blob],nm,{type:'image/png'});
+  if(touch){
+    const r=await share(f);
+    if(r===true)toast('カメラロールに<ruby>保存<rt>ほぞん</rt></ruby>しました');
+    else if(r===null)toast('この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。Safariで<ruby>開<rt>ひら</rt></ruby>いてください');
+    return;
+  }
+  download(blob,nm);toast('<ruby>画像<rt>がぞう</rt></ruby>を<ruby>保存<rt>ほぞん</rt></ruby>しました');
+};
+
+/* PDF・印刷トレイ（10枚まで。ブラウザ内に一時保存） */
+let tmt=0;
+function trayMsg(html){ // トレイ見出しの右に表示。スマホでトレイが画面外なら下にも出す
+  const m=$('tmsg');m.innerHTML=html;m.classList.add('show');clearTimeout(tmt);tmt=setTimeout(()=>m.classList.remove('show'),2200);
+  const r=m.getBoundingClientRect();if(r.top>innerHeight||r.bottom<0)toast('トレイに'+html);
+}
+const MAX=10;let tray=[],dbp=null;
+function db(){
+  if(!dbp)dbp=new Promise((res,rej)=>{const r=indexedDB.open('senga',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('tray',{keyPath:'id'});
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+  return dbp;
+}
+async function dbDo(mode,fn){
+  try{const d=await db();return await new Promise((res,rej)=>{const t=d.transaction('tray',mode),s=t.objectStore('tray'),q=fn(s);
+    t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);});}catch(e){return null;}
+}
+function renderTray(){
+  const box=$('thumbs');
+  box.replaceChildren();
+  if(!tray.length){const p=document.createElement('span');p.className='empty';p.textContent='まだ入っていません';box.append(p);}
+  tray.forEach((it,i)=>{
+    const d=document.createElement('div');d.className='thumb';
+    const im=document.createElement('img');im.src=it.url;im.alt='';
+    const n=document.createElement('i');n.textContent=i+1;
+    const x=document.createElement('button');x.setAttribute('aria-label',(i+1)+'枚目を消す');
+    x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.onclick=()=>{tray=tray.filter(t=>t!==it);dbDo('readwrite',s=>s.delete(it.id));renderTray();};
+    d.append(im,n,x);box.append(d);
+  });
+  buildPrint();
+  $('count').textContent=tray.length+'/'+MAX;
+  $('savePdf').disabled=$('printTray').disabled=!tray.length;
+}
+$('addTray').onclick=async()=>{
+  if(!proc)return;
+  if(tray.length>=MAX){trayMsg('いっぱいです（10<ruby>枚<rt>まい</rt></ruby>まで）');return;}
+  const nm0=fname();
+  const it={id:Date.now()+'-'+Math.random().toString(36).slice(2,7),blob:await toBlob('image/jpeg',.92),url:out.toDataURL('image/jpeg',.92),w:out.width,h:out.height,name:nm0};
+  tray.push(it);dbDo('readwrite',s=>s.put({id:it.id,blob:it.blob,w:it.w,h:it.h,name:it.name}));renderTray();
+  trayMsg('<ruby>追加<rt>ついか</rt></ruby>しました');
+};
+(async()=>{const all=await dbDo('readonly',s=>s.getAll());if(Array.isArray(all)){tray=all.sort((a,b)=>a.id<b.id?-1:1).slice(0,MAX);
+  await Promise.all(tray.map(it=>new Promise(r=>{const f=new FileReader();f.onload=()=>{it.url=f.result;r();};f.onerror=()=>r();f.readAsDataURL(it.blob);})));}renderTray();})();
+
+/* 出力オプション：うすく（なぞり用）・マス目。PDFと印刷に使う */
+const opt={light:false,grid:false},prepCache=new Map();
+function prep(it){
+  if(!opt.light&&!opt.grid)return Promise.resolve(it);
+  const key=it.id+(opt.light?'L':'')+(opt.grid?'G':'');
+  if(prepCache.has(key))return prepCache.get(key);
+  const pr=new Promise(res=>{const im=new Image();im.onload=()=>{
+    const c=document.createElement('canvas');c.width=it.w;c.height=it.h;const x=c.getContext('2d');x.drawImage(im,0,0,it.w,it.h);
+    if(opt.light){const d=x.getImageData(0,0,it.w,it.h),a=d.data;for(let i=0;i<a.length;i+=4){const v=255-(255-a[i])*.35;a[i]=a[i+1]=a[i+2]=v;}x.putImageData(d,0,0);}
+    if(opt.grid){const cell=Math.min(it.w,it.h)/6;x.strokeStyle='rgba(110,110,110,.55)';x.lineWidth=Math.max(1,it.w/700);x.beginPath();
+      for(let gx=(it.w%cell)/2;gx<=it.w;gx+=cell){x.moveTo(gx,0);x.lineTo(gx,it.h);}
+      for(let gy=(it.h%cell)/2;gy<=it.h;gy+=cell){x.moveTo(0,gy);x.lineTo(it.w,gy);}x.stroke();}
+    const url=c.toDataURL('image/jpeg',.92);c.toBlob(b=>res({...it,blob:b,url}),'image/jpeg',.92);
+  };im.src=it.url;});
+  prepCache.set(key,pr);return pr;
+}
+let printVer=0;
+async function buildPrint(){
+  const v=++printVer,items=await Promise.all(tray.map(prep));if(v!==printVer)return;
+  const area=$('printArea');area.replaceChildren();
+  items.forEach(it=>{const pg=document.createElement('div');pg.className='pg'+(it.w>it.h?' land':'');
+    const im=document.createElement('img');im.src=it.url;im.alt='';pg.append(im);area.append(pg);});
+}
+[['optLight','light'],['optGrid','grid']].forEach(([id,k])=>$(id).onclick=()=>{opt[k]=!opt[k];$(id).setAttribute('aria-pressed',opt[k]);buildPrint();});
+
+/* PDFを作る：A4・余白10mm、線画の形に合わせて1枚ずつ縦／横 */
+async function buildPdf(items){
+  const enc=new TextEncoder(),chunks=[],offs=[];let len=0;
+  const push=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);len+=b.length;};
+  const obj=(n,body)=>{offs[n]=len;push(n+' 0 obj\n');body();push('\nendobj\n');};
+  push('%PDF-1.4\n%âãÏÓ\n');
+  const n=items.length,kids=items.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>push('<< /Type /Pages /Kids ['+kids+'] /Count '+n+' >>'));
+  for(let i=0;i<n;i++){
+    const it=items[i],p=3+i*3,land=it.w>it.h,PW=land?841.89:595.28,PH=land?595.28:841.89,m=28.35;
+    const s=Math.min((PW-2*m)/it.w,(PH-2*m)/it.h),dw=it.w*s,dh=it.h*s,x=(PW-dw)/2,y=(PH-dh)/2;
+    const cs='q '+dw.toFixed(2)+' 0 0 '+dh.toFixed(2)+' '+x.toFixed(2)+' '+y.toFixed(2)+' cm /Im Do Q';
+    const jb=new Uint8Array(await it.blob.arrayBuffer());
+    obj(p,()=>push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im '+(p+2)+' 0 R >> >> /Contents '+(p+1)+' 0 R >>'));
+    obj(p+1,()=>push('<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream'));
+    obj(p+2,()=>{push('<< /Type /XObject /Subtype /Image /Width '+it.w+' /Height '+it.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jb.length+' >>\nstream\n');push(jb);push('\nendstream');});
+  }
+  const total=3+n*3,xref=len;
+  let x='xref\n0 '+total+'\n0000000000 65535 f \n';
+  for(let k=1;k<total;k++)x+=String(offs[k]).padStart(10,'0')+' 00000 n \n';
+  push(x+'trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(chunks,{type:'application/pdf'});
+}
+$('savePdf').onclick=async()=>{
+  if(!tray.length)return;
+  const first=tray[0].name||'線画',others=tray.filter(t=>(t.name||'線画')!==first).length;
+  const pn=(others?first+' ほか'+(tray.length-1)+'枚':first)+'.pdf';
+  const pdf=await buildPdf(await Promise.all(tray.map(prep))),f=new File([pdf],pn,{type:'application/pdf'});
+  if(touch){
+    const r=await share(f);
+    if(r===true){toast('PDFを<ruby>保存<rt>ほぞん</rt></ruby>しました');return;}
+    if(r===false)return;
+    if(r===null){toast('この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。Safariで<ruby>開<rt>ひら</rt></ruby>いてください');return;}
+  }
+  download(pdf,pn);toast('PDFを<ruby>保存<rt>ほぞん</rt></ruby>しました');
+};
+
+/* まとめて印刷：トレイの線画をA4に1枚ずつ（横長の線画は横向きページ） */
+$('printTray').onclick=()=>{if(tray.length)window.print();};
+
+/* ふりがな */
+function setFuri(on){document.body.classList.toggle('nofuri',!on);$('furi').setAttribute('aria-pressed',on);try{localStorage.setItem('senga-furi',on?'1':'0');}catch(e){}}
+let furiOn=true;try{furiOn=localStorage.getItem('senga-furi')!=='0';}catch(e){}
+setFuri(furiOn);
+$('furi').onclick=()=>setFuri($('furi').getAttribute('aria-pressed')!=='true');
+
+/* 写真の取り込み */
+const readFile=f=>{if(!f||!(f.type||'').startsWith('image/'))return;
+  const base=(f.name||'').replace(/\.[^.]+$/,'');
+  $('fname').value=/^(img|dsc|pxl|image|photo|screenshot|スクリーンショット|\d)/i.test(base)||!base?'':base;const r=new FileReader();r.onload=()=>load(r.result);r.readAsDataURL(f);};
+/* 写真を選ぶ：使えるブラウザ（PCのChrome・Edge）では前回開いたフォルダから始める */
+$('pick').onclick=async()=>{
+  if(window.showOpenFilePicker&&!touch){
+    try{const [h]=await showOpenFilePicker({id:'senga-photo',startIn:'pictures',types:[{description:'画像',accept:{'image/*':['.png','.jpg','.jpeg','.gif','.webp','.bmp','.heic']}}]});readFile(await h.getFile());return;}
+    catch(e){if(e.name==='AbortError')return;}
+  }
+  $('file').click();
+};
+$('file').onchange=e=>{readFile(e.target.files[0]);e.target.value='';};
+document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('over');});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('over');});
+document.addEventListener('drop',e=>{
+  e.preventDefault();document.body.classList.remove('over');
+  const f=e.dataTransfer.files[0];if(f){readFile(f);return;}
+  // ほかのページの画像をドラッグした場合：URLから読み込みを試す
+  const html=e.dataTransfer.getData('text/html'),m=html&&html.match(/<img[^>]+src="([^"]+)"/i);
+  const url=(m&&m[1])||e.dataTransfer.getData('text/uri-list')||'';
+  if(!url)return;
+  fetch(url).then(r=>r.blob()).then(b=>{if(!b.type.startsWith('image/'))throw 0;readFile(b);})
+    .catch(()=>toast('この<ruby>画像<rt>がぞう</rt></ruby>は<ruby>読<rt>よ</rt></ruby>み<ruby>込<rt>こ</rt></ruby>めません。いったん<ruby>保存<rt>ほぞん</rt></ruby>してから<ruby>入<rt>い</rt></ruby>れてください'));
+});
+
+KEYS.forEach(k=>setVal(k,DEF[k]));paint();load(sample());
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
