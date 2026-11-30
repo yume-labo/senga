@@ -25,7 +25,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ece6db,#1d1c1a);--card:light-dark(#fbf8f2,#2a2824);--ink:light-dark(#2a2723,#eeeae2);--sub:light-dark(#857d73,#a8a296);--line:light-dark(#dcd3c4,#45413a);--red:#d8443a;--leaf:#5a9a48}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation} /* manipulation：ボタンを続けて押したときの「ダブルタップで拡大」を止める（スクロールとピンチ拡大は使える） */
 html{overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:1180px;margin:auto;padding:clamp(16px,3vw,32px) max(4vw,16px) 40px}
@@ -282,7 +282,7 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
   </div>
 </div>
 <input type="file" id="file" accept="image/*" hidden>
-<p class="ver">ver. 11</p>
+<p class="ver">ver. 12</p>
 </div>
 <div id="toast" role="status"></div>
 <div id="printArea"></div>
