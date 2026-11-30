@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
 <title>線画メーカー</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,6 +16,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ece6db,#1d1c1a);--card:light-dark(#fbf8f2,#2a2824);--ink:light-dark(#2a2723,#eeeae2);--sub:light-dark(#857d73,#a8a296);--line:light-dark(#dcd3c4,#45413a);--red:#d8443a;--leaf:#5a9a48}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:1180px;margin:auto;padding:clamp(16px,3vw,32px) max(4vw,16px) 40px}
 rt{font-size:.5em;color:var(--sub)}
@@ -624,13 +625,16 @@ const fitName=()=>{
   const vv=window.visualViewport;if(!vv||!document.body.classList.contains('typing'))return;
   const r=$('fname').closest('.fname').getBoundingClientRect(),top=vv.offsetTop,bot=top+vv.height;
   if(r.top<top+70||r.bottom>bot-24)scrollBy(0,r.top-(top+vv.height*.3));
+  unshift();
 };
+const unshift=()=>{if(document.body.classList.contains('typing')&&(scrollX||document.documentElement.scrollLeft))scrollTo(0,scrollY);};
 $('fname').addEventListener('focus',()=>{
   if(!touch||innerWidth>860)return;
   clearTimeout(tyT);document.body.classList.add('typing');setTimeout(fitName,350);
 });
 $('fname').addEventListener('blur',()=>{tyT=setTimeout(()=>document.body.classList.remove('typing'),400);}); // すぐ戻すと、押したボタンの上に線画エリアがかぶるため少し待つ
-if(window.visualViewport)visualViewport.addEventListener('resize',fitName);
+if(window.visualViewport){visualViewport.addEventListener('resize',fitName);visualViewport.addEventListener('scroll',unshift);}
+addEventListener('scroll',unshift,{passive:true});
 const NOSAVE='この<ruby>画面<rt>がめん</rt></ruby>では<ruby>保存<rt>ほぞん</rt></ruby>できません。'+(ios?'Safari':'Chrome')+'で<ruby>開<rt>ひら</rt></ruby>いてください';
 const AGAIN='もう<ruby>一度<rt>いちど</rt></ruby><ruby>押<rt>お</rt></ruby>してください';
 function download(blob,name){
