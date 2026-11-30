@@ -445,7 +445,7 @@ function strokeSeg(st,a,b){
 }
 function redrawMask(){mctx.clearRect(0,0,W,H);strokes.forEach(st=>{if(st.m){mctx.drawImage(st.m,0,0);return;}for(let i=0;i<st.p.length;i++)strokeSeg(st,st.p[Math.max(0,i-1)],st.p[i]);});}
 function updEdit(){
-  $('eraser').setAttribute('aria-pressed',erasing);$('esize').hidden=!erasing;$('undo').hidden=!erasing||!strokes.length;
+  $('eraser').setAttribute('aria-pressed',erasing);$('esize').hidden=!erasing;updUndo();
   const es=$('esize');es.classList.toggle('big',eMode===1);es.classList.toggle('ai',eMode===2);
   es.setAttribute('aria-label',['消しゴム：小','消しゴム：大','AI消しゴム：タップした物か、指で囲んだ所を消す'][eMode]);
   const bk=document.querySelector('.book');bk.classList.toggle('erasing',erasing);bk.classList.toggle('aimode',eMode===2);
@@ -552,10 +552,12 @@ function lassoSel(p){
   const d=x.getImageData(0,0,W,H).data,sel=new Uint8Array(W*H);let n=0;
   for(let i=0;i<W*H;i++)if(d[i*4+3]>127){sel[i]=1;n++;}
   if(n<20){draw();return;}
-  aiSel=makeSel(sel,0);render();
-  toast('<ruby>囲<rt>かこ</rt></ruby>んだ<ruby>所<rt>ところ</rt></ruby>を<ruby>選<rt>えら</rt></ruby>びました。<ruby>赤<rt>あか</rt></ruby>い<ruby>所<rt>ところ</rt></ruby>をタップで<ruby>消<rt>け</rt></ruby>します');
+  aiSel=makeSel(sel,0);render();updUndo();
+  toast('<ruby>赤<rt>あか</rt></ruby>い<ruby>所<rt>ところ</rt></ruby>をタップで<ruby>消<rt>け</rt></ruby>します（↶でやめる）');
 }
-function clearSel(){if(aiSel){aiSel=null;render();}}
+function clearSel(){if(aiSel){aiSel=null;render();updUndo();}}
+/* ↶：赤い選択が出ているときは「選択をやめる」、ないときは「消した所を戻す」 */
+function updUndo(){const u=$('undo');u.hidden=!erasing||(!strokes.length&&!aiSel);u.setAttribute('aria-label',aiSel?'選択をやめる':'消した線を戻す');}
 async function aiTap(X,Y){
   if(!srcC||aiBusy)return;
   const [sx,sy]=toSrc(X,Y);if(sx<0||sy<0||sx>=W||sy>=H)return;
@@ -579,9 +581,9 @@ async function aiTap(X,Y){
     });
   }catch(e){}
   aiBusy=false;
-  if(aiSel){render();toast('<ruby>赤<rt>あか</rt></ruby>い<ruby>所<rt>ところ</rt></ruby>をもう<ruby>一度<rt>いちど</rt></ruby>タップで<ruby>消<rt>け</rt></ruby>します');}
+  if(aiSel){render();updUndo();toast('<ruby>赤<rt>あか</rt></ruby>い<ruby>所<rt>ところ</rt></ruby>をもう<ruby>一度<rt>いちど</rt></ruby>タップで<ruby>消<rt>け</rt></ruby>します（↶でやめる）');}
 }
-$('undo').onclick=()=>{strokes.pop();redrawMask();updEdit();render();};
+$('undo').onclick=()=>{if(aiSel){clearSel();toast('<ruby>選択<rt>せんたく</rt></ruby>をやめました');return;}strokes.pop();redrawMask();updEdit();render();};
 out.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);draw();},{passive:false});
 out.addEventListener('dblclick',()=>{view.z=1;draw();});
 $('zin').onclick=()=>{zoomAt(1.25,...center());draw();};
