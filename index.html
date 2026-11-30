@@ -498,6 +498,31 @@ function aiLoad(){
   })().catch(()=>{aiP=null;toast('AI<ruby>消<rt>け</rt></ruby>しゴムを<ruby>準備<rt>じゅんび</rt></ruby>できませんでした。ネットにつながっているか<ruby>確<rt>たし</rt></ruby>かめてください');return null;});
   return aiP;
 }
+/* AIの選択のうち、タップした所と似た色でつながった部分（元の写真の色で判定） */
+function colorPart(sel,sx,sy){
+  const d=srcC.getContext('2d').getImageData(0,0,W,H).data,x0=Math.floor(sx),y0=Math.floor(sy);
+  let R=0,G=0,B=0,c=0;
+  for(let y=Math.max(0,y0-3);y<=Math.min(H-1,y0+3);y++)for(let x=Math.max(0,x0-3);x<=Math.min(W-1,x0+3);x++){const i=y*W+x;if(sel[i]){R+=d[i*4];G+=d[i*4+1];B+=d[i*4+2];c++;}}
+  const out=new Uint8Array(W*H);if(!c)return {sel:out,n:0};
+  R/=c;G/=c;B/=c;
+  const near=i=>{const r=d[i*4]-R,g=d[i*4+1]-G,b=d[i*4+2]-B;return r*r+g*g+b*b<75*75;};
+  const st=[y0*W+x0];out[st[0]]=1;let n=1;
+  while(st.length){const i=st.pop(),x=i%W;
+    for(const j of [x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<W*H&&!out[j]&&sel[j]&&near(j)){out[j]=1;n++;st.push(j);}}
+  return {sel:out,n};
+}
+/* 選択の内側の小さな抜け（ハイライト・模様など）を埋める。画面の端につながる所や大きな抜けはそのまま */
+function fillHoles(sel){
+  let n=0;for(let i=0;i<W*H;i++)n+=sel[i];
+  const seen=new Uint8Array(W*H);
+  for(let s0=0;s0<W*H;s0++){
+    if(sel[s0]||seen[s0])continue;
+    const comp=[s0],st=[s0];seen[s0]=1;let edge=false;
+    while(st.length){const i=st.pop(),x=i%W,y=(i-x)/W;if(!x||!y||x===W-1||y===H-1)edge=true;
+      for(const j of [x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W])if(j>=0&&j<W*H&&!sel[j]&&!seen[j]){seen[j]=1;st.push(j);comp.push(j);}}
+    if(!edge&&comp.length<n*.3)comp.forEach(i=>sel[i]=1);
+  }
+}
 function clearSel(){if(aiSel){aiSel=null;render();}}
 async function aiTap(X,Y){
   if(!srcC||aiBusy)return;
@@ -514,8 +539,11 @@ async function aiTap(X,Y){
   try{
     seg.segment(srcC,{keypoint:{x:sx/W,y:sy/H}},r=>{
       const m=r.categoryMask;if(!m||m.width!==W||m.height!==H)return;
-      const a=m.getAsUint8Array(),pick=a[at],s=new Float32Array(W*H);
-      for(let i=0;i<W*H;i++)s[i]=a[i]===pick?255:0;
+      const a=m.getAsUint8Array(),pick=a[at];
+      let sel=new Uint8Array(W*H),n=0;for(let i=0;i<W*H;i++)if(a[i]===pick){sel[i]=1;n++;}
+      const col=colorPart(sel,sx,sy);if(col.n<n*.3)sel=col.sel; // タップした色の部分が物の一部（葉など）なら、その部分だけ
+      fillHoles(sel);
+      const s=new Float32Array(W*H);for(let i=0;i<W*H;i++)s[i]=sel[i]?255:0;
       const g=maxF(s,2),on=new Uint8Array(W*H); // ふちの線も消えるよう少し広げる
       const c=document.createElement('canvas'),ov=document.createElement('canvas');c.width=ov.width=W;c.height=ov.height=H;
       const ci=new ImageData(W,H),oi=new ImageData(W,H);

@@ -25,14 +25,14 @@ push には Claude GitHub App が組織 yume-labo にインストールされて
 - 線画処理: 反転＋3回ボックスブラー＋色の覆い焼き。パラメータ amt/th/sm は各1〜5の5段階
 - 太さ(th): 濃い線（輪郭）だけを太くする（暗さ90超を強さに変換→`maxF()`で広げる→ぼかして角を丸め、ふちを締める）。薄い模様の線はつぶさない
 - おすすめ設定 `PRESET`: 標準 amt3/th1/sm2、くっきり amt4/th1/sm1（輪郭スケッチ）、水彩 amt2/th1/sm4（影の濃淡）。値が一致するボタンを押した表示に（`markPreset()`）
-- 消しゴム: `#esize` で 小→大→AI を切り替え（`eMode`）。AI消しゴム＝MediaPipe InteractiveSegmenter（magic_touch、jsdelivr の @mediapipe/tasks-vision@0.10.21 と storage.googleapis.com のモデル、計約16MB、初回のみ読み込み・端末内処理）。元のカラー写真 `srcC` をタップ位置で切り出し→赤く表示（`aiSel`）→もう一度タップで消す（`strokes` に `{m:canvas}` として積むので↶で戻せる）。保存・トレイ追加の前に赤表示は外す（`clearSel()`）
+- 消しゴム: `#esize` で 小→大→AI を切り替え（`eMode`）。AI消しゴム＝MediaPipe InteractiveSegmenter（magic_touch、jsdelivr の @mediapipe/tasks-vision@0.10.21 と storage.googleapis.com のモデル、計約16MB、初回のみ読み込み・端末内処理）。元のカラー写真 `srcC` をタップ位置で切り出し→色で絞り込み（`colorPart()`：タップ地点と似た色でつながった部分がAI選択の3割未満なら、その部分だけ＝葉だけ等）→内側の小さな抜けを埋める（`fillHoles()`）→赤く表示（`aiSel`）→もう一度タップで消す（`strokes` に `{m:canvas}` として積むので↶で戻せる）。保存・トレイ追加の前に赤表示は外す（`clearSel()`）
 - 主なJS: `process()`, `render()`, `align()`（PCでパネル下端とスケッチブック下端を揃える）, `shapePath()`, 消しゴム(`toSrc/strokeSeg/redrawMask/updEdit/eRad`), `prep()/buildPrint()`, `trayMsg()`, `fname()`, `buildPdf()`（自前PDF生成）, `share()/download()`, `$('pick').onclick`（PCは showOpenFilePicker で前回フォルダ）, ドロップ読み込み, SW登録（https時のみ）
 - 保存: タッチ端末は Web Share API（カメラロール）、PCはダウンロード。アプリ内ビューア（Claudeアプリ等）では保存不可 → トーストで「Safariで開いて」と表示
 - トレイ: IndexedDB、最大10枚、{name,w,h,blob}
 
 ## 次セッションの作業（優先順）
 1. 下記「2代目で対応済み」の実機確認結果を聞き、問題があれば直す（ユーザーのスマホは **iPhone**。「スマホ版Chrome」＝iPhone版Chrome＝中身はWebKit）
-2. AI消しゴムの精度・速さの感想を聞く。物（人・動物・建物）は選べるが、何もない白い背景や、線画どうしがくっついた所は苦手（テストで確認）。改善案：なぞって選ぶ（scribble）、選択範囲の足し引き
+2. AI消しゴムの精度・速さの感想を聞く。サンプルのりんごで葉をタップ→りんご全体が選ばれると報告あり（AIはタップ位置が少しずれるだけで結果が大きく変わる）→色で絞り込む処理を追加済み。物（人・動物・建物）は選べるが、何もない白い背景や、線画どうしがくっついた所は苦手（テストで確認）。改善案：なぞって選ぶ（scribble）、選択範囲の足し引き
 3. おすすめ設定（くっきり・水彩）の値をユーザーの好みで微調整
 
 ## 2代目セッションで対応済み（2026/11/30・実機未確認）
