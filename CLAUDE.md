@@ -21,7 +21,7 @@ Claude-Session: （そのセッションのURL）
 push には Claude GitHub App が組織 yume-labo にインストールされている必要あり（導入済み）。
 
 ## 構造（index.html）
-- 画面: `.stage`（スマホでは上部固定）= `.book`（canvas `#out`、消しゴム `#undo #esize #eraser`）＋ `.tools`（図形 `.grp` data-a=orig/tall/wide/sq/circle/dbl/star/heart/penta、`#flip`、ズーム `#zout #zv #zin`）／`.side` = `.photo#pick`、`.panel`（★1/★2スロット、おすすめ設定 `.presets [data-p=std|clear|wc]`、スライダー `#amt #th #sm`、`.savebox`: `#saveImg` `#addTray` `.fname#fname`）、`.stage` 内 `.sname#fname2`（スマホ入力中だけ表示）、`.panel.tray`（`#thumbs`、`#savePdf` `#printTray`）、`#toast`、`#printArea`
+- 画面: `.stage`（スマホでは上部固定）= `.book`（canvas `#out`、消しゴム `#undo #esize #eraser`）＋ `.tools`（図形 `.grp` data-a=orig/tall/wide/sq/circle/dbl/star/heart/penta、`#flip`、ズーム `#zout #zv #zin`）／`.side` = `.photo#pick`、`.panel`（★1/★2スロット、おすすめ設定 `.presets [data-p=std|clear|wc]`、スライダー `#amt #th #sm`、`.savebox`: `#saveImg` `#addTray` `.fname#fname`）、`.stage` 内 `.sname#fname2`（スマホ入力中だけ見える）、最下部 `.ver`（版の表示）、`.panel.tray`（`#thumbs`、`#savePdf` `#printTray`）、`#toast`、`#printArea`
 - 線画処理: 反転＋3回ボックスブラー＋色の覆い焼き。パラメータ amt/th/sm は各1〜5の5段階
 - 太さ(th): 濃い線（輪郭）だけを太くする（暗さ90超を強さに変換→`maxF()`で広げる→ぼかして角を丸め、ふちを締める）。薄い模様の線はつぶさない
 - おすすめ設定 `PRESET`: 標準 amt3/th1/sm2、くっきり amt4/th1/sm1（輪郭スケッチ）、水彩 amt2/th1/sm4（影の濃淡）。値が一致するボタンを押した表示に（`markPreset()`）
@@ -29,9 +29,12 @@ push には Claude GitHub App が組織 yume-labo にインストールされて
 - 主なJS: `process()`, `render()`, `align()`（PCでパネル下端とスケッチブック下端を揃える）, `shapePath()`, 消しゴム(`toSrc/strokeSeg/redrawMask/updEdit/eRad`), `prep()/buildPrint()`, `trayMsg()`, `fname()`, `buildPdf()`（自前PDF生成）, `share()/download()`, `$('pick').onclick`（PCは showOpenFilePicker で前回フォルダ）, ドロップ読み込み, SW登録（https時のみ）
 - 保存: タッチ端末は Web Share API（カメラロール）、PCはダウンロード。アプリ内ビューア（Claudeアプリ等）では保存不可 → トーストで「Safariで開いて」と表示
 - トレイ: IndexedDB、最大10枚、{name,w,h,blob}
+- **スマホのファイル名入力（ver.10〜）**: 下の欄 `.savebox .fname`（中の `#fname` は readOnly・pointer-events:none）は、スケッチブック直下に重ねてある入力欄 `#fname2`（`.sname`、常に描画・普段は透明）の**ラベル（for=fname2）**として働く（`nameMode()`、`body.stagename`）。押すと `click` の中で `#fname2` にフォーカス（＋ラベル既定動作でも移る）→ 図形ボタン列を隠して入力欄を見せる（`body.typing`）。入力は `#fname` に同期、Enter／blur で戻す。絵の大きさ・位置もページのスクロールも変えない。入力欄がキーボードに隠れるときだけ `placeName()` が visualViewport を見て、見えている範囲の下端のすぐ上まで上げる（キーボードの高さは localStorage `senga-kb` に覚え、次回は最初からその位置）
+  - **やってはいけない（実機で失敗済み）**: touchend で focus() する／直前まで display:none の欄へ focus() する → iPhone（Chrome=WebKit）でキーボードが出ず、フォーカスも入らないことがある。sticky を外す・スケッチブックを縮める → 「画面が飛ぶ」「普段の画面のまま打ちたい」と不評
+- **版の表示とキャッシュ**: 画面最下部に `ver. N`（`.ver`）。**公開するたびに1つ上げる**。ユーザーに「最下部が ver. N なら最新」と伝えて確認してもらう。GitHub Pages は max-age=600 のため、旧 sw.js（fetch をそのまま通す）では公開後10分ほど古い版が開くことがあった（スクショの画素を測って、直した版が届いていないと判明）→ sw.js は自サイトのファイルを `cache:'no-cache'` で毎回サーバー確認するように変更済み
 
 ## 次セッションの作業（優先順）
-1. 下記「2代目で対応済み」の実機確認結果を聞き、問題があれば直す（ユーザーのスマホは **iPhone**。「スマホ版Chrome」＝iPhone版Chrome＝中身はWebKit）
+1. ver.10 のファイル名入力（押すと毎回キーボードが出るか・絵が動かないか）の実機確認結果を聞く。あわせて下記「2代目で対応済み」の実機確認結果を聞き、問題があれば直す（ユーザーのスマホは **iPhone**。「スマホ版Chrome」＝iPhone版Chrome＝中身はWebKit）
 2. AI消しゴムの精度・速さの感想を聞く。サンプルのりんごで葉をタップ→りんご全体が選ばれると報告あり（AIはタップ位置が少しずれるだけで結果が大きく変わる）→色で絞り込む処理を追加済み。さらにズームで葉をタップ→茎も選ばれると報告→常に「タップした色のまとまり」に変更＋「指で囲む」を追加。物（人・動物・建物）は選べるが、何もない白い背景や、線画どうしがくっついた所は苦手（テストで確認）。改善案：なぞって選ぶ（scribble）、選択範囲の足し引き
 3. おすすめ設定（くっきり・水彩）の値をユーザーの好みで微調整
 
@@ -39,7 +42,7 @@ push には Claude GitHub App が組織 yume-labo にインストールされて
 - PR #1（保存・画面ずれ・PDF名）はマージ済み。続けて：「うすく（なぞり用）」「マス目」ボタン削除、「元に戻す」→おすすめ設定（標準・くっきり・水彩）、太さは輪郭線だけ太く、AI消しゴム追加
 - **スマホChromeで初回だけ「この画面では保存できません」**：共有の前に PNG/PDF 生成の待ち時間があり「操作直後」と見なされず失敗していたと判断。スマホでは表示が変わるたびに PNG を先に作り（`prePng()`、render() 末尾から）、PDF もトレイ・オプション変更時に先に作る（`buildPrint()` 内で `pdfReady`）。保存ボタンでは待たずに共有を呼ぶ。それでも `NotAllowedError` のときは Android はダウンロードに自動切替、iOS は「もう一度押してください」。アプリ内ビューアの案内は iOS=Safari／Android=Chrome
 - **PDF名に入力ファイル名を反映**：トレイに入れた後（または写真を読み込んだ後）にファイル名欄を打ち直したら、その名前.pdf（`typed` フラグ）。打ち直していなければ従来どおり「1枚目の名前.pdf」／名前が混在なら「1枚目の名前 ほかN枚.pdf」。すべて未入力なら「線画.pdf」
-- **スマホでファイル名入力時に画面がずれる**（iPhone版Chromeのスクショで確認：入力時にページ全体が左へずれ、入力欄がキーボード上の帯に隠れる）：原因は `#toast` が `white-space:nowrap` で長文時に画面幅をはみ出し、WebKit がページを縮小・横スクロール可能にしていたこと（固定配置の要素は body の overflow-x:clip で切れない）。トーストを折り返し・最大幅「画面幅−32px」に。さらにスマホでは、ファイル名欄（`.savebox .fname`）をタップすると（touchend で preventDefault し下の欄にはフォーカスさせない）、スケッチブック直下の図形ボタン列の上に重ねた入力欄 `#fname2`（`.sname`、常に描画・普段は透明で押せない）を `body.typing` で見せてフォーカス（※最初は display:none から出していたが、iPhoneでキーボードがたまに出ないと報告→常に描画に変更）。入力は `#fname` に同期（`typed` も立てる）、Enter／blur で戻す。絵の大きさ・位置もページのスクロールも変えない（※経緯：固定を外す→「画面が飛ぶ」、スケッチブックを縮める→「普段の画面のまま打ちたい。PCのように」と言われ、この形に。キーボード表示中に見える高さ≒スケッチブックの高さなので、元の位置の入力欄は必ず隠れる）
+- **スマホでファイル名入力時に画面がずれる**（iPhone版Chromeのスクショで確認：入力時にページ全体が左へずれ、入力欄がキーボード上の帯に隠れる）：原因は `#toast` が `white-space:nowrap` で長文時に画面幅をはみ出し、WebKit がページを縮小・横スクロール可能にしていたこと（固定配置の要素は body の overflow-x:clip で切れない）。トーストを折り返し・最大幅「画面幅−32px」に。スマホのファイル名入力の現行方式は下の「スマホのファイル名入力」を参照
 - **入力時の左ずれ 再対策**（トースト修正後も iPhone版Chrome で左ずれが残ると報告。入力欄の高さは改善）：viewport に `minimum-scale=1`、`html{overflow-x:hidden}`、入力中に横スクロールが起きたら左端へ戻す `unshift()`。実機未確認。まだ残るなら、はみ出し要素を実機で調べる手段（一時的なデバッグ表示など）を検討
 - PC の下端そろえ（1280×800）：パネル下端＝図形ツールバー下端＝750px で一致を確認
 
