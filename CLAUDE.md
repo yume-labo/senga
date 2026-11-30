@@ -4,12 +4,12 @@
 ## 概要
 写真 → えんぴつ風の線画に変換するブラウザツール（単一HTML）。果物などのスケッチ用。スマホ（Safari/Chrome）とPCの両対応、PWA対応。
 
-- 新URL（移行先）: https://yume-labo.github.io/senga/ （リポジトリの Pages 設定を有効化後に有効。mainブランチ・ルート公開）
-- 旧URL（移行完了までは現役）: https://yume-labo.github.io/tools/senga/ （yume-labo/yume-labo.github.io 側）
-- トップ: https://yume-labo.github.io/
-- 移行手順の残り: ①Pages有効化 ②新URLの動作確認 ③トップページ(yume-labo.github.io の index.html)のリンクを新URLへ ④旧 `tools/senga/index.html` を新URLへの転送ページ（meta refresh + リンク）に置換。**知人に共有済みのURLを404にしないため、旧URLは削除しない**
+- 公式URL: https://yume-labo.github.io/senga/ （Pages有効・main/root公開。**移行完了済み・動作確認済み 2026/11/30**）
+- 旧URL https://yume-labo.github.io/tools/senga/ は yume-labo/yume-labo.github.io 側に**転送ページ**として残してある（知人に共有済みの可能性があるため**削除禁止**）
+- トップ: https://yume-labo.github.io/ （線画メーカーのカードは /senga/ へリンク済み）
+- 他の作品も同じ方式：1作品＝1リポジトリ（英数字スラッグ）、URLは yume-labo.github.io/<slug>/。トップ（yume-labo.github.io）のカードにリンクを足す
 - リポジトリ名 senga は恒久スラッグ。リネーム・削除禁止
-- 本体: ルートの `index.html`（他に manifest.webmanifest, sw.js, icon-192/512.png, apple-touch-icon.png）
+- 本体: このリポジトリのルートの `index.html`（他に manifest.webmanifest, sw.js, icon-192/512.png, apple-touch-icon.png）
 - 公開URL・コミットに個人のGitHubユーザー名を出さないこと（組織名 yume-labo 経由で公開している理由）
 
 ## コミット規約
