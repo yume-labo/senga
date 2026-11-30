@@ -21,16 +21,22 @@ Claude-Session: （そのセッションのURL）
 push には Claude GitHub App が組織 yume-labo にインストールされている必要あり（導入済み）。
 
 ## 構造（index.html）
-- 画面: `.stage`（スマホでは上部固定）= `.book`（canvas `#out`、消しゴム `#undo #esize #eraser`）＋ `.tools`（図形 `.grp` data-a=orig/tall/wide/sq/circle/dbl/star/heart/penta、`#flip`、ズーム `#zout #zv #zin`）／`.side` = `.photo#pick`、`.panel`（★1/★2スロット、`#reset`、スライダー `#amt #th #sm`、`.savebox`: `#saveImg` `#addTray` `.fname#fname`）、`.panel.tray`（`#thumbs`、チップ `#optLight #optGrid`、`#savePdf` `#printTray`）、`#toast`、`#printArea`
+- 画面: `.stage`（スマホでは上部固定）= `.book`（canvas `#out`、消しゴム `#undo #esize #eraser`）＋ `.tools`（図形 `.grp` data-a=orig/tall/wide/sq/circle/dbl/star/heart/penta、`#flip`、ズーム `#zout #zv #zin`）／`.side` = `.photo#pick`、`.panel`（★1/★2スロット、おすすめ設定 `.presets [data-p=std|clear|wc]`、スライダー `#amt #th #sm`、`.savebox`: `#saveImg` `#addTray` `.fname#fname`）、`.panel.tray`（`#thumbs`、`#savePdf` `#printTray`）、`#toast`、`#printArea`
 - 線画処理: 反転＋3回ボックスブラー＋色の覆い焼き。パラメータ amt/th/sm は各1〜5の5段階
-- 主なJS: `render()`, `align()`（PCでパネル下端とスケッチブック下端を揃える）, `shapePath()`, 消しゴム(`toSrc/strokeSeg/redrawMask/updEdit/eRad`), `prep()/buildPrint()`, `trayMsg()`, `fname()`, `buildPdf()`（自前PDF生成）, `share()/download()`, `$('pick').onclick`（PCは showOpenFilePicker で前回フォルダ）, ドロップ読み込み, SW登録（https時のみ）
+- 太さ(th): 濃い線（輪郭）だけを太くする（暗さ90超を強さに変換→`maxF()`で広げる→ぼかして角を丸め、ふちを締める）。薄い模様の線はつぶさない
+- おすすめ設定 `PRESET`: 標準 amt3/th1/sm2、くっきり amt4/th1/sm1（輪郭スケッチ）、水彩 amt2/th1/sm4（影の濃淡）。値が一致するボタンを押した表示に（`markPreset()`）
+- 消しゴム: `#esize` で 小→大→AI を切り替え（`eMode`）。AI消しゴム＝MediaPipe InteractiveSegmenter（magic_touch、jsdelivr の @mediapipe/tasks-vision@0.10.21 と storage.googleapis.com のモデル、計約16MB、初回のみ読み込み・端末内処理）。元のカラー写真 `srcC` をタップ位置で切り出し→赤く表示（`aiSel`）→もう一度タップで消す（`strokes` に `{m:canvas}` として積むので↶で戻せる）。保存・トレイ追加の前に赤表示は外す（`clearSel()`）
+- 主なJS: `process()`, `render()`, `align()`（PCでパネル下端とスケッチブック下端を揃える）, `shapePath()`, 消しゴム(`toSrc/strokeSeg/redrawMask/updEdit/eRad`), `prep()/buildPrint()`, `trayMsg()`, `fname()`, `buildPdf()`（自前PDF生成）, `share()/download()`, `$('pick').onclick`（PCは showOpenFilePicker で前回フォルダ）, ドロップ読み込み, SW登録（https時のみ）
 - 保存: タッチ端末は Web Share API（カメラロール）、PCはダウンロード。アプリ内ビューア（Claudeアプリ等）では保存不可 → トーストで「Safariで開いて」と表示
 - トレイ: IndexedDB、最大10枚、{name,w,h,blob}
 
 ## 次セッションの作業（優先順）
-1. 下記「2代目で対応済み」3件の実機確認結果を聞き、問題があれば直す（ユーザーのスマホは **iPhone**。「スマホ版Chrome」＝iPhone版Chrome＝中身はWebKit）
+1. 下記「2代目で対応済み」の実機確認結果を聞き、問題があれば直す（ユーザーのスマホは **iPhone**。「スマホ版Chrome」＝iPhone版Chrome＝中身はWebKit）
+2. AI消しゴムの精度・速さの感想を聞く。物（人・動物・建物）は選べるが、何もない白い背景や、線画どうしがくっついた所は苦手（テストで確認）。改善案：なぞって選ぶ（scribble）、選択範囲の足し引き
+3. おすすめ設定（くっきり・水彩）の値をユーザーの好みで微調整
 
 ## 2代目セッションで対応済み（2026/11/30・実機未確認）
+- PR #1（保存・画面ずれ・PDF名）はマージ済み。続けて：「うすく（なぞり用）」「マス目」ボタン削除、「元に戻す」→おすすめ設定（標準・くっきり・水彩）、太さは輪郭線だけ太く、AI消しゴム追加
 - **スマホChromeで初回だけ「この画面では保存できません」**：共有の前に PNG/PDF 生成の待ち時間があり「操作直後」と見なされず失敗していたと判断。スマホでは表示が変わるたびに PNG を先に作り（`prePng()`、render() 末尾から）、PDF もトレイ・オプション変更時に先に作る（`buildPrint()` 内で `pdfReady`）。保存ボタンでは待たずに共有を呼ぶ。それでも `NotAllowedError` のときは Android はダウンロードに自動切替、iOS は「もう一度押してください」。アプリ内ビューアの案内は iOS=Safari／Android=Chrome
 - **PDF名に入力ファイル名を反映**：トレイに入れた後（または写真を読み込んだ後）にファイル名欄を打ち直したら、その名前.pdf（`typed` フラグ）。打ち直していなければ従来どおり「1枚目の名前.pdf」／名前が混在なら「1枚目の名前 ほかN枚.pdf」。すべて未入力なら「線画.pdf」
 - **スマホでファイル名入力時に画面がずれる**（iPhone版Chromeのスクショで確認：入力時にページ全体が左へずれ、入力欄がキーボード上の帯に隠れる）：原因は `#toast` が `white-space:nowrap` で長文時に画面幅をはみ出し、WebKit がページを縮小・横スクロール可能にしていたこと（固定配置の要素は body の overflow-x:clip で切れない）。トーストを折り返し・最大幅「画面幅−32px」に。さらにスマホではファイル名入力中だけ `body.typing` で `.stage` の固定を外し、`fitName()` で入力欄を見えている範囲（visualViewport）の上から3割に出す。blur 後の固定復帰は0.4秒遅らせる（押したボタンに線画エリアがかぶらないように）
