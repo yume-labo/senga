@@ -1,0 +1,11 @@
+Copyright (c) 2026 ゆめラボ  All rights reserved.
+
+線画メーカー（このリポジトリのコード・画像・デザイン）の著作権は ゆめラボ に帰属します。
+無断での複製・転載・改変・再配布・販売を禁じます。
+公開サイト（https://yume-labo.github.io/senga/）で、ツールを使うことは自由です。
+作った線画は、使った人が自由に使えます。
+上記以外の利用をご希望の場合は、事前にご相談ください。
+
+外部のもの（このリポジトリには含みません）：
+- AI消しゴム：MediaPipe（Google、Apache License 2.0）を実行時に読み込みます。
+- フォント：Zen Maru Gothic（SIL Open Font License 1.1）を Google Fonts から読み込みます。
