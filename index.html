@@ -286,7 +286,7 @@ body.over .book{outline:3px dashed var(--red);outline-offset:6px}
   </div>
 </div>
 <input type="file" id="file" accept="image/*" hidden>
-<p class="ver">ver. 14　© 2026 ゆめラボ　無断転載禁止</p>
+<p class="ver">ver. 15　© 2026 ゆめラボ　無断転載禁止</p>
 </div>
 <div id="toast" role="status"></div>
 <div id="printArea"></div>
@@ -673,30 +673,48 @@ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
 /* イラスト：AI（AnimeGANv2・宮崎駿作品風）で写真をアニメ・絵本風にしてから線画にする。細かい模様が減り、輪郭がすっきりする。
    端末の中だけで処理（AIの使用料はかからない）。ライブラリ約14MB＋モデル約9MBは初めて使うときだけ読み込む */
 const ILL={amt:3,sm:2,th:1},ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.29.0/dist/',AGM='https://cdn.jsdelivr.net/npm/sts-animegan@1.0.0/models/AnimeGANv2_Hayao.onnx';
-let illP=null,illTok=0;
-function illLoad(){
-  if(!illP)illP=(async()=>{
-    const ort=await import(ORT+'ort.wasm.min.mjs');
-    ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;
-    const s=await ort.InferenceSession.create(AGM,{executionProviders:['wasm']});
-    return {ort,s};
-  })().catch(e=>{illP=null;throw e;});
-  return illP;
+let illTok=0,illReady=false,illW=null,illId=0;const illCb=new Map();
+/* AIの計算は別スレッド（Worker）で行う。画面と同じ所で計算すると、終わるまでボタンが効かなくなるため */
+const ILLW=`let ort=null,ses=null,q=Promise.resolve();
+onmessage=e=>{q=q.then(()=>run(e.data));};
+async function run(m){try{
+  if(!ses){ort=await import(m.ORT+'ort.wasm.min.mjs');ort.env.wasm.wasmPaths=m.ORT;ort.env.wasm.numThreads=1;
+    ses=await ort.InferenceSession.create(m.model,{executionProviders:['wasm']});}
+  const r=await ses.run({[ses.inputNames[0]]:new ort.Tensor('float32',m.inp,[1,m.h,m.w,3])});
+  const y=new Float32Array(r[ses.outputNames[0]].data);postMessage({id:m.id,ok:true,y},[y.buffer]);
+}catch(err){postMessage({id:m.id,ok:false,err:String(err&&err.message||err)});}}`;
+let illNoW=false,illM=null;
+async function illMain(m){ // 予備：Workerが使えない端末では画面側で計算（終わるまで操作は効きにくい）
+  if(!illM)illM=(async()=>{const ort=await import(ORT+'ort.wasm.min.mjs');ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;
+    return {ort,s:await ort.InferenceSession.create(AGM,{executionProviders:['wasm']})};})().catch(e=>{illM=null;throw e;});
+  const {ort,s}=await illM,r=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',m.inp,[1,m.h,m.w,3])});
+  return r[s.outputNames[0]].data;
+}
+function illCall(msg,tr){
+  if(illNoW)return illMain(msg);
+  if(!illW){
+    illW=new Worker(URL.createObjectURL(new Blob([ILLW],{type:'text/javascript'})),{type:'module'});
+    illW.onmessage=e=>{const c=illCb.get(e.data.id);if(!c)return;illCb.delete(e.data.id);e.data.ok?c.res(e.data.y):c.rej(new Error(e.data.err));};
+    illW.onerror=()=>{illCb.forEach(c=>c.rej(new Error('worker')));illCb.clear();illW.terminate();illW=null;illNoW=true;};
+  }
+  return new Promise((res,rej)=>{const id=++illId;illCb.set(id,{res,rej});illW.postMessage({...msg,id,ORT,model:AGM},tr);});
 }
 async function illApply(){
   if(!srcC)return;
   const t=++illTok,btn=$('pill');btn.setAttribute('aria-busy','true');markPreset();
-  const msg='イラスト<ruby>風<rt>ふう</rt></ruby>にしています…'+(illP?'':'（<ruby>初回<rt>しょかい</rt></ruby>は<ruby>準備<rt>じゅんび</rt></ruby>に<ruby>時間<rt>じかん</rt></ruby>がかかります）');
+  const msg='イラスト<ruby>風<rt>ふう</rt></ruby>にしています…'+(illReady?'':'（<ruby>初回<rt>しょかい</rt></ruby>は<ruby>準備<rt>じゅんび</rt></ruby>に<ruby>時間<rt>じかん</rt></ruby>がかかります）');
   toast(msg);const slow=setInterval(()=>toast(msg),1500); // 終わるまで出し続ける
   try{
-    const {ort,s}=await illLoad();if(t!==illTok)return;
     // 長い辺640pxまで・32の倍数に縮めてAIにかけ、元の大きさに戻す（大きくすると時間がかかる）
     const k=Math.min(1,640/Math.max(W,H)),w=Math.max(32,Math.round(W*k/32)*32),h=Math.max(32,Math.round(H*k/32)*32);
     const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(srcC,0,0,w,h);
     const d=x.getImageData(0,0,w,h).data,inp=new Float32Array(w*h*3);
     for(let i=0;i<w*h;i++){inp[i*3]=d[i*4]/127.5-1;inp[i*3+1]=d[i*4+1]/127.5-1;inp[i*3+2]=d[i*4+2]/127.5-1;}
-    const r=await s.run({[s.inputNames[0]]:new ort.Tensor('float32',inp,[1,h,w,3])});if(t!==illTok)return;
-    const y=r[s.outputNames[0]].data,o=x.createImageData(w,h);
+    let y;
+    try{y=await illCall({inp,w,h},[]);} // 入力は複製して渡す（予備の計算でも使えるように）
+    catch(er){if(er.message!=='worker')throw er;y=await illMain({inp,w,h});} // Worker自体が動かないとき
+    illReady=true;if(t!==illTok)return;
+    const o=x.createImageData(w,h);
     for(let i=0;i<w*h;i++){o.data[i*4]=(y[i*3]+1)*127.5;o.data[i*4+1]=(y[i*3+1]+1)*127.5;o.data[i*4+2]=(y[i*3+2]+1)*127.5;o.data[i*4+3]=255;}
     x.putImageData(o,0,0);
     const c2=document.createElement('canvas');c2.width=W;c2.height=H;const x2=c2.getContext('2d');
