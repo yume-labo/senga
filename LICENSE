@@ -9,5 +9,3 @@ Copyright (c) 2026 ゆめラボ  All rights reserved.
 外部のもの（このリポジトリには含みません）：
 - AI消しゴム：MediaPipe（Google、Apache License 2.0）を実行時に読み込みます。
 - フォント：Zen Maru Gothic（SIL Open Font License 1.1）を Google Fonts から読み込みます。
-- イラスト変換：AnimeGANv2（TachibanaYoshino、学術・個人の非商用利用に限る）の学習済みモデルと、ONNX Runtime Web（Microsoft、MIT License）を実行時に読み込みます。
-  「イラスト」で作った線画は、非商用の範囲でお使いください。
